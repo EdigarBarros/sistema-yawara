@@ -77,4 +77,16 @@ describe("Precisa de você", () => {
     expect(items.map((i) => i.label)).toEqual(["Evento hoje", "Reunião chegando"]);
     expect(items[1].detail).toBe("amanhã · 18:00");
   });
+
+  it("sorteio vencido: rifa ainda ativa vira “Sorteio pendente” para quem acompanha ou criou a rifa", () => {
+    const vencida = campaign({ drawDate: "2026-10-18", createdBy: "u2" });
+    expect(buildPending(base({ campaigns: [vencida] })).some((i) => i.kind === "draw-overdue")).toBe(false);
+    const item = buildPending(base({ campaigns: [vencida], oversight: true })).find((i) => i.kind === "draw-overdue")!;
+    expect(item).toMatchObject({ label: "Sorteio pendente", urgent: true, href: "/campanhas/c1" });
+    expect(item.detail).toBe("Sorteio era para 18/10/2026 (há 2 dias)");
+    expect(buildPending(base({ campaigns: [{ ...vencida, createdBy: "u1" }] })).some((i) => i.kind === "draw-overdue")).toBe(true);
+    // Encerrada ou com sorteio hoje não é pendência.
+    expect(buildPending(base({ campaigns: [{ ...vencida, status: "closed" }], oversight: true })).some((i) => i.kind === "draw-overdue")).toBe(false);
+    expect(buildPending(base({ campaigns: [{ ...vencida, drawDate: TODAY }], oversight: true })).some((i) => i.kind === "draw-overdue")).toBe(false);
+  });
 });

@@ -7,7 +7,7 @@ import { useAccess } from "@/hooks/use-access";
 import { useDirectory } from "@/hooks/use-data";
 import { buildSlots, isSaleActive, padNumber, summarize } from "@/lib/raffle";
 import { canSellIn } from "@/lib/policies";
-import { CAMPAIGN_STATUS, NUMBER_STATUS, SALE_STATUS } from "@/lib/labels";
+import { NUMBER_STATUS, SALE_STATUS } from "@/lib/labels";
 import { formatDate, formatMoney, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent } from "@/components/ui/dialog";
@@ -17,6 +17,7 @@ import { StatusBadge } from "@/components/shared/badges";
 import { MemberAvatar } from "@/components/shared/member-avatar";
 import { ProgressRing } from "@/components/shared/showcase";
 import { CAMPAIGN_COLOR, drawLabel } from "./campaign-card";
+import { campaignStatusMeta } from "@/lib/campaign-state";
 
 const SLOT_COLORS: Record<NumberStatus, string> = {
   available: "bg-surface-3",
@@ -59,7 +60,7 @@ function PreviewBody({ campaign: c, sales: allSales }: { campaign: Campaign; sal
       eyebrow={
         <span className="flex items-center gap-2 normal-case tracking-normal">
           <span className="font-mono">{c.code}</span>
-          <StatusBadge meta={CAMPAIGN_STATUS[c.status]} />
+          <StatusBadge meta={campaignStatusMeta(c)} />
         </span>
       }
       title={c.name}

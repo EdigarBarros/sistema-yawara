@@ -23,7 +23,6 @@ import {
 } from "@/hooks/use-data";
 import { canEditTasks, canEditEvent, canSeeEventFinance } from "@/lib/policies";
 import {
-  CAMPAIGN_STATUS,
   CONTENT_STATUS,
   CONTENT_TYPE_LABELS,
   DOCUMENT_STATUS,
@@ -52,6 +51,7 @@ import { confirmAction } from "@/components/shared/confirm";
 import { AddDocumentDialog } from "@/features/documents/document-form-dialog";
 import { EVENT_TYPE_LABELS, EVENT_STATUS } from "@/lib/labels";
 import { TaskDialog } from "./event-dialogs";
+import { campaignStatusMeta } from "@/lib/campaign-state";
 
 /* ------------------------------- Visão geral ------------------------------- */
 
@@ -174,7 +174,7 @@ function RelatedCampaigns({ eventId }: { eventId: string }) {
       label="Campanhas"
       eventId={eventId}
       query={query}
-      row={(c) => <ListRow href={`/campanhas/${c.id}`} title={c.name} subtitle={c.code} trailing={<StatusBadge meta={CAMPAIGN_STATUS[c.status]} />} />}
+      row={(c) => <ListRow href={`/campanhas/${c.id}`} title={c.name} subtitle={c.code} trailing={<StatusBadge meta={campaignStatusMeta(c)} />} />}
     />
   );
 }

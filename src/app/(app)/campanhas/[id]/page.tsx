@@ -13,7 +13,6 @@ import { useSession } from "@/stores/session";
 import { isFirebaseMode } from "@/lib/mode";
 import { buildSlots, summarize } from "@/lib/raffle";
 import { canCloseCampaign, canManageCampaign, canSellIn } from "@/lib/policies";
-import { CAMPAIGN_STATUS } from "@/lib/labels";
 import { formatDate, formatDateTime, formatMoney, formatMoneyCompact, formatTime } from "@/lib/format";
 import { errorMessage } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
@@ -38,6 +37,7 @@ import { UnpaidSheet, type UnpaidView } from "@/features/campaigns/mobile/unpaid
 import { BatchSheet } from "@/features/campaigns/mobile/batch-sheet";
 import { SaleWizard } from "@/features/campaigns/mobile/sale-wizard";
 import { useIsDesktop } from "@/hooks/use-media";
+import { campaignStatusMeta, drawSentence, isDrawPending } from "@/lib/campaign-state";
 
 export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -201,7 +201,7 @@ export default function CampaignDetailPage() {
         title={campaign.name}
         badge={
           <>
-            <StatusBadge meta={CAMPAIGN_STATUS[campaign.status]} />
+            <StatusBadge meta={campaignStatusMeta(campaign)} />
             <OwnershipBadge record={campaign} />
           </>
         }
@@ -216,7 +216,7 @@ export default function CampaignDetailPage() {
             </MetaItem>
             {campaign.drawDate && (
               <MetaItem icon={<CalendarDays />}>
-                Sorteio previsto para <b>{formatDate(campaign.drawDate)}</b>
+                <span className={isDrawPending(campaign) ? "font-semibold text-warn" : undefined}>{drawSentence(campaign)}</span>
               </MetaItem>
             )}
           </>
@@ -392,10 +392,10 @@ export default function CampaignDetailPage() {
                       { label: "Prêmio", value: campaign.prize },
                       { label: "Quantidade", value: `${campaign.quantity} números` },
                       { label: "Valor unitário", value: formatMoney(campaign.unitPrice) },
-                      { label: "Arrecadação máxima", value: formatMoney(campaign.quantity * campaign.unitPrice) },
+                      { label: "Arrecadação possível", value: formatMoney(campaign.quantity * campaign.unitPrice) },
                       { label: "Início", value: formatDate(campaign.startDate) },
                       { label: "Encerramento", value: formatDate(campaign.endDate) },
-                      { label: "Sorteio previsto", value: formatDate(campaign.drawDate) },
+                      { label: "Sorteio", value: campaign.drawDate ? drawSentence(campaign) : "—" },
                       { label: "Evento relacionado", value: <RelatedEventLabel eventId={campaign.eventId} /> },
                       { label: "Departamento", value: dir.department(campaign.departmentId)?.name ?? "—" },
                     ]}

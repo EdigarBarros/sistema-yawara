@@ -6,6 +6,7 @@
 import type { AtleticaEvent, Campaign, DateOnly, Meeting, Sale } from "@/types";
 import { daysBetween, formatDate, toDateOnly } from "@/lib/format";
 import { summarize } from "@/lib/raffle";
+import { isDrawPending } from "@/lib/campaign-state";
 
 /** Venda sem pagamento (ou reserva) parada há este tanto de dias já pede atenção. */
 export const STALE_SALE_DAYS = 7;
@@ -16,7 +17,7 @@ const DRAW_ALERT_FREE_RATIO = 0.25;
 /** Compromissos (eventos e reuniões) nos próximos dias. */
 const SOON_DAYS = 2;
 
-export type PendingKind = "meeting" | "unpaid" | "reserved" | "draw" | "task" | "event" | "meeting-soon";
+export type PendingKind = "meeting" | "unpaid" | "reserved" | "draw" | "draw-overdue" | "task" | "event" | "meeting-soon";
 
 export interface PendingItem {
   id: string;
@@ -106,6 +107,25 @@ export function buildPending(input: PendingInput): PendingItem[] {
         });
       }
     }
+  }
+
+  // Sorteio vencido: a rifa continua ativa depois da data. Quem acompanha a
+  // Atlética, quem confirma recebimentos e quem criou a rifa veem o aviso.
+  for (const c of input.campaigns ?? []) {
+    if (!isDrawPending(c, today)) continue;
+    if (!input.oversight && !input.followsPayments && c.createdBy !== input.userId) continue;
+    const late = -daysBetween(today, c.drawDate!);
+    items.push({
+      id: `do:${c.id}`,
+      kind: "draw-overdue",
+      href: `/campanhas/${c.id}`,
+      label: "Sorteio pendente",
+      title: `Sortear e encerrar ${c.name}`,
+      detail: `Sorteio era para ${formatDate(c.drawDate!)} (${late === 1 ? "ontem" : `há ${late} dias`})`,
+      action: "Abrir a rifa",
+      urgent: true,
+      rank: 8,
+    });
   }
 
   for (const c of input.campaigns ?? []) {
