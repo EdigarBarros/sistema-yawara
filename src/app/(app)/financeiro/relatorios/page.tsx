@@ -18,14 +18,14 @@ import { isDemoMode } from "@/lib/mode";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { PageHeader, Panel, Stat } from "@/components/shared/page";
+import { Panel, Stat } from "@/components/shared/page";
 import { FilterSelect } from "@/components/shared/filters";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { DemoNotice, EmptyState, ErrorState, InlineLoader, RestrictedState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/badges";
 import { ColumnChart } from "@/components/shared/column-chart";
 import { AudiencePicker, AudienceSummary } from "@/components/shared/audience";
-import { FinanceNav } from "@/features/finance/finance-nav";
+import { FinanceHeader } from "@/features/finance/finance-nav";
 import { byMonth, summarizeFinance } from "@/features/finance/utils";
 import { buildFinancePdf, exportFinanceCsv, groupByCategory, type CategoryRow } from "@/features/finance/report";
 import { RAFFLE_INCOME_HELP } from "@/features/finance/receipt";
@@ -126,10 +126,8 @@ export default function FinanceReportsPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Financeiro"
-        title="Relatórios"
-        description="Filtre por período, categoria, evento ou campanha. Exporte ou compartilhe o resultado."
+      <FinanceHeader
+        hint="Filtre por período, categoria, evento ou campanha. Exporte ou compartilhe o resultado."
         actions={
           canExport && (
             <>
@@ -179,7 +177,6 @@ export default function FinanceReportsPage() {
           )
         }
       />
-      <FinanceNav />
 
       <section className="mb-4 rounded-xl border border-line bg-surface p-4 sm:p-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
