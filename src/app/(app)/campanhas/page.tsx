@@ -120,6 +120,7 @@ export default function CampaignsPage() {
         ) : (
           <div className="rounded-b-xl bg-surface-2/50 p-4 sm:p-5">
             <ShowcaseGrid
+              stretchFew
               label="Campanhas"
               items={rows}
               loading={isLoading}

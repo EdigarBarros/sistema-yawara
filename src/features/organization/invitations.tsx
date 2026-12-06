@@ -416,11 +416,6 @@ export function InvitationsTab({ onInvite }: { onInvite?: () => void }) {
         />
         <div className="flex flex-wrap gap-2">
           <SearchInput value={query} onChange={setQuery} placeholder="Buscar nome, e-mail ou cargo" className="w-full sm:w-64" />
-          {canCreate && onInvite && (
-            <Button variant="primary" onClick={onInvite}>
-              <MailPlus /> Convidar
-            </Button>
-          )}
         </div>
       </Toolbar>
       <p className="border-b border-line px-4 py-2.5 text-[12.5px] text-fg-muted sm:px-5">
