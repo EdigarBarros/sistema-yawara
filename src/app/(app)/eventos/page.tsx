@@ -71,14 +71,23 @@ export default function EventsPage() {
       />
     );
 
+  const narrowed = !!(query || type || dep);
+  const EMPTY_TITLE: Record<Filter, string> = {
+    upcoming: "Nenhum evento marcado daqui para frente",
+    planning: "Nenhum evento em planejamento",
+    past: "Nenhum evento realizado ainda",
+    all: "Nenhum evento cadastrado ainda",
+  };
+  // Lista vazia sem busca: o botão de criar aparece só no centro, não no topo também.
+  const createInCenter = access.can("events.create") && !narrowed && !isLoading && !isError && rows.length === 0;
   const card = (e: AtleticaEvent) => (isDesktop ? <EventCard event={e} onClick={() => setPreviewId(e.id)} /> : <EventCard event={e} href={`/eventos/${e.id}`} />);
   const empty = (
     <EmptyState
       icon={<CalendarDays />}
-      title="Nenhum evento encontrado"
-      description={query || type || dep ? "Ajuste os filtros para ver outros eventos." : "Ainda não há eventos neste filtro."}
+      title={narrowed ? "Nenhum evento encontrado" : EMPTY_TITLE[filter]}
+      description={narrowed ? "Ajuste a busca ou os filtros para ver outros eventos." : filter === "all" ? undefined : "Troque o filtro acima para ver os outros eventos."}
       action={
-        access.can("events.create") ? (
+        createInCenter ? (
           <Button variant="primary" onClick={() => setCreateOpen(true)}>
             <CalendarPlus /> Novo evento
           </Button>
@@ -103,7 +112,8 @@ export default function EventsPage() {
         title="Eventos e projetos"
         description="Eventos autorizados para o seu perfil. Toque num evento para ver o resumo; abra para cuidar da programação, das tarefas e dos documentos."
         actions={
-          access.can("events.create") && (
+          access.can("events.create") &&
+          !createInCenter && (
             <Button variant="primary" onClick={() => setCreateOpen(true)}>
               <CalendarPlus /> Novo evento
             </Button>

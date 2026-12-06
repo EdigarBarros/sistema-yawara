@@ -42,6 +42,17 @@ export default function ExtensionPage() {
     .sort((a, b) => b.date.localeCompare(a.date));
   const count = (s: typeof status) => (data ?? []).filter((p) => s === "all" || p.status === s).length;
 
+  const narrowed = !!(query || type);
+  const EMPTY_TITLE: Record<typeof status, string> = {
+    all: "Nenhum projeto cadastrado ainda",
+    planning: "Nenhum projeto em planejamento",
+    open: "Nenhum projeto com inscrições abertas",
+    done: "Nenhum projeto realizado ainda",
+    cancelled: "Nenhum projeto cancelado",
+  };
+  // Lista vazia sem busca: o botão de criar aparece só no centro, não no topo também.
+  const createInCenter = access.can("extension.create") && !narrowed && !isLoading && !isError && rows.length === 0;
+
   const columns: Column<ExtensionProject>[] = [
     {
       key: "name",
@@ -93,7 +104,8 @@ export default function ExtensionPage() {
         title="Ensino e Extensão"
         description="Palestras, minicursos, rodas de conversa e projetos de extensão."
         actions={
-          access.can("extension.create") && (
+          access.can("extension.create") &&
+          !createInCenter && (
             <Button variant="primary" onClick={() => setCreateOpen(true)}>
               <Plus /> Novo projeto
             </Button>
@@ -143,9 +155,10 @@ export default function ExtensionPage() {
             empty={
               <EmptyState
                 icon={<GraduationCap />}
-                title="Nenhum projeto encontrado"
+                title={narrowed ? "Nenhum projeto encontrado" : EMPTY_TITLE[status]}
+                description={narrowed ? "Ajuste a busca ou o tipo para ver outros projetos." : status === "all" ? undefined : "Troque o filtro acima para ver os outros projetos."}
                 action={
-                  access.can("extension.create") ? (
+                  createInCenter ? (
                     <Button variant="primary" onClick={() => setCreateOpen(true)}>
                       <Plus /> Novo projeto
                     </Button>
