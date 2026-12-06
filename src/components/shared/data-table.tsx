@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,9 @@ interface DataTableProps<T> {
   pageSize?: number;
   caption?: string;
   rowClassName?: (row: T) => string | undefined;
+  /** Linha aberta (ex.: detalhes da auditoria) e o conteúdo mostrado logo abaixo dela. */
+  expandedId?: string | null;
+  renderExpanded?: (row: T) => ReactNode;
 }
 
 /** Tabela padrão: legível no computador e em cartões no celular, com paginação simples. */
@@ -42,6 +45,8 @@ export function DataTable<T>({
   pageSize = 20,
   caption,
   rowClassName,
+  expandedId,
+  renderExpanded,
 }: DataTableProps<T>) {
   const [rawPage, setPage] = useState(0);
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
@@ -83,34 +88,48 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody>
-            {visible.map((row) => (
-              <tr
-                key={getRowId(row)}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                onKeyDown={onRowClick ? onKey(row) : undefined}
-                tabIndex={onRowClick ? 0 : undefined}
-                className={cn(
-                  "vt-item border-b border-line last:border-b-0",
-                  onRowClick && "cursor-pointer transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none",
-                  rowClassName?.(row),
+            {visible.map((row) => {
+              const id = getRowId(row);
+              const open = !!renderExpanded && expandedId === id;
+              return (
+                <Fragment key={id}>
+                <tr
+                  aria-expanded={renderExpanded ? open : undefined}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  onKeyDown={onRowClick ? onKey(row) : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  className={cn(
+                    "vt-item border-b border-line last:border-b-0",
+                    onRowClick && "cursor-pointer transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none",
+                    rowClassName?.(row),
+                    open && "border-b-0 bg-surface-2",
+                  )}
+                >
+                  {columns.map((c) => (
+                    <td
+                      key={c.key}
+                      className={cn(
+                        "px-4 py-3 align-middle first:pl-5 last:pr-5",
+                        c.align === "right" && "text-right",
+                        c.hideBelow === "lg" && "hidden lg:table-cell",
+                        c.hideBelow === "xl" && "hidden xl:table-cell",
+                        c.className,
+                      )}
+                    >
+                      {c.cell(row)}
+                    </td>
+                  ))}
+                </tr>
+                {open && (
+                  <tr className="border-b border-line bg-surface-2 last:border-b-0">
+                    <td colSpan={columns.length} className="px-5 pt-1 pb-4">
+                      {renderExpanded(row)}
+                    </td>
+                  </tr>
                 )}
-              >
-                {columns.map((c) => (
-                  <td
-                    key={c.key}
-                    className={cn(
-                      "px-4 py-3 align-middle first:pl-5 last:pr-5",
-                      c.align === "right" && "text-right",
-                      c.hideBelow === "lg" && "hidden lg:table-cell",
-                      c.hideBelow === "xl" && "hidden xl:table-cell",
-                      c.className,
-                    )}
-                  >
-                    {c.cell(row)}
-                  </td>
-                ))}
-              </tr>
-            ))}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -126,6 +145,7 @@ export function DataTable<T>({
               ) : (
                 <div className="px-4 py-3.5">{mobileCard(row)}</div>
               )}
+              {renderExpanded && expandedId === getRowId(row) && <div className="bg-surface-2 px-4 pb-4">{renderExpanded(row)}</div>}
             </li>
           ))}
         </ul>
