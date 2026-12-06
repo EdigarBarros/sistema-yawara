@@ -150,7 +150,7 @@ export function ActionTile({ icon: Icon, color, title, info, onClick, badge, ind
       </span>
       <span className="mt-3 block">
         <strong className="block text-[16.5px] leading-tight font-semibold">{title}</strong>
-        <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-fg-muted">{info}</span>
+        <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-fg-muted">{info}</span>
       </span>
     </button>
   );

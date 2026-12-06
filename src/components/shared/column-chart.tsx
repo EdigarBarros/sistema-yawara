@@ -23,6 +23,8 @@ interface Props {
   /** Linha extra opcional no tooltip (ex.: saldo do mês). */
   extra?: (g: ColumnGroup) => { label: string; value: string } | null;
   height?: number;
+  /** Valor resumido sobre cada barra (bom quando há poucos pontos). */
+  valueLabels?: boolean;
 }
 
 function niceMax(v: number) {
@@ -43,7 +45,7 @@ function compact(v: number) {
  * 2px de respiro entre barras vizinhas, grade discreta, legenda, tooltip por
  * grupo e visualização em tabela.
  */
-export function ColumnChart({ title, series, groups, format, extra, height = 240 }: Props) {
+export function ColumnChart({ title, series, groups, format, extra, height = 240, valueLabels }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [hover, setHover] = useState<number | null>(null);
@@ -59,7 +61,7 @@ export function ColumnChart({ title, series, groups, format, extra, height = 240
 
   const padL = 52;
   const padR = 8;
-  const padT = 12;
+  const padT = valueLabels ? 22 : 12;
   const padB = 28;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
@@ -125,11 +127,11 @@ export function ColumnChart({ title, series, groups, format, extra, height = 240
         </div>
       ) : (
         <div className="relative">
-          <svg width={width} height={height} role="img" aria-label={title} className="block max-w-full">
+          <svg width={width} height={height} role="img" aria-label={title} className="block max-w-full" fontFamily="var(--font-sans), system-ui, sans-serif">
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
-                <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="var(--fg-subtle)" className="tnum">
+                <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize={12} fill="var(--fg-subtle)" className="tnum">
                   {compact(t / 100)}
                 </text>
               </g>
@@ -142,7 +144,13 @@ export function ColumnChart({ title, series, groups, format, extra, height = 240
                   {g.values.map((v, si) => (
                     <path key={si} d={columnPath(x0 + si * (barW + 2), y(v), barW)} fill={`var(${series[si].color})`} />
                   ))}
-                  <text x={padL + gi * band + band / 2} y={height - 8} textAnchor="middle" fontSize={11.5} fill="var(--fg-muted)">
+                  {/* Um rótulo por mês, sobre a barra mais alta: barras vizinhas não brigam pelo espaço. */}
+                  {valueLabels && Math.max(...g.values) > 0 && (
+                    <text x={padL + gi * band + band / 2} y={y(Math.max(...g.values)) - 7} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--fg-muted)" className="tnum">
+                      {g.values.map((v) => compact(v / 100)).join(" · ")}
+                    </text>
+                  )}
+                  <text x={padL + gi * band + band / 2} y={height - 8} textAnchor="middle" fontSize={12} fill="var(--fg-muted)">
                     {g.label}
                   </text>
                   <rect

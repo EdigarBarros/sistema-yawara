@@ -413,7 +413,7 @@ function PermissionsTab() {
       </nav>
       <Panel
         title={`Permissões: ${role.name}`}
-        description={`${dir.department(role.departmentId)?.name} · ${ROLE_LEVEL_LABELS[role.level]}${role.isBoard ? " · diretoria" : ""}`}
+        description={[dir.department(role.departmentId)?.name, ROLE_LEVEL_LABELS[role.level], role.isBoard && "diretoria"].filter(Boolean).join(" · ")}
         actions={
           canAdmin && (
             <>

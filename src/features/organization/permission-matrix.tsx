@@ -107,14 +107,14 @@ export function PermissionMatrix({ value, onChange, readOnly, lockReason }: Prop
               return (
                 <tr key={m.key} className="border-b border-line transition-colors last:border-0 hover:bg-surface-2/70">
                   <th scope="row" className="px-4 py-2.5 text-left font-medium">
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-[150px] flex-col items-start gap-0.5">
                       <span>{m.label}</span>
                       {!readOnly && !moduleLocked && (
                         <button
                           type="button"
                           onClick={() => toggleModule(m.key, !all)}
                           title={all ? `Desmarca todas as atividades de ${m.label}` : `Marca todas as atividades de ${m.label}`}
-                          className="min-h-7 shrink-0 rounded-md px-1.5 text-[12px] font-medium text-gold-fg hover:bg-gold/10"
+                          className="-ml-1.5 min-h-7 shrink-0 rounded-md px-1.5 text-[12px] font-medium text-gold-fg hover:bg-gold/10"
                         >
                           {all ? "Desmarcar todas" : "Marcar todas"}
                         </button>

@@ -12,7 +12,9 @@ describe("panorama: rifas", () => {
   it("fica parado sem rifa ativa e verde com tudo pago", () => {
     expect(rafflesArea(TODAY, [], []).health).toBe("idle");
     const ok = rafflesArea(TODAY, [campaign()], [sale({ numbers: [1, 2] })]);
-    expect(ok).toMatchObject({ health: "ok", headline: "2/100" });
+    // 2 números pagos × R$ 5,00: o cartão mostra o dinheiro (o vendidos/total fica no cartão dourado).
+    expect(ok).toMatchObject({ health: "ok", caption: "recebidos em 1 rifa" });
+    expect(ok.headline).toMatch(/10/);
   });
 
   it("amarelo com venda não paga recente; vermelho quando passa de 7 dias", () => {

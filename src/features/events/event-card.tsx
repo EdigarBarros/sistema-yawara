@@ -62,7 +62,7 @@ export function EventCard({ event: e, ...target }: ({ href: string; onClick?: ne
             </span>
             <StatusBadge meta={EVENT_STATUS[e.status]} />
           </span>
-          <span className="mt-1 line-clamp-2 block font-display text-[20px] leading-tight font-bold">{e.name}</span>
+          <span className="mt-1 line-clamp-2 font-display text-[20px] leading-tight font-bold">{e.name}</span>
           <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px] text-fg-muted">
             <span className="inline-flex items-center gap-1">
               <Clock className="size-3.5" aria-hidden /> {formatTime(e.time)}

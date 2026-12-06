@@ -160,6 +160,8 @@ function Panorama() {
   if (has("sports")) cards.push(areaFrom("Esportes", [teams], (t) => sportsArea(today, t)));
 
   const ready = cards.filter((c): c is AreaStatus => "health" in c);
+  const idle = ready.filter((c) => c.health === "idle");
+  const busy = cards.filter((c) => !("health" in c) || c.health !== "idle");
   const alerts = ready.filter((c) => c.health === "alert").length;
   const warns = ready.filter((c) => c.health === "warn").length;
 
@@ -181,9 +183,32 @@ function Panorama() {
       >
         Panorama da Atlética
       </SectionTitle>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-        {cards.map((c, i) => ("health" in c ? <AreaCard key={c.key} area={c} index={i} /> : <AreaPlaceholder key={c.title} {...c} />))}
-      </div>
+      {busy.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+          {busy.map((c, i) => ("health" in c ? <AreaCard key={c.key} area={c} index={i} /> : <AreaPlaceholder key={c.title} {...c} />))}
+        </div>
+      )}
+      {/* Áreas paradas viram uma faixa de chips: o espaço nobre fica com o que pede ação. */}
+      {idle.length > 0 && (
+        <div className={cn("flex flex-wrap items-center gap-2", busy.length > 0 && "mt-4")}>
+          <span className="mr-1 text-[13px] text-fg-subtle">Sem movimento agora:</span>
+          {idle.map((a) => {
+            const meta = AREA_META[a.key];
+            const Icon = meta.icon;
+            return (
+              <Link
+                key={a.key}
+                href={a.href}
+                title={a.reason}
+                className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line bg-surface px-3 text-[13px] text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
+              >
+                <Icon className="size-4 shrink-0" style={{ color: AREA_COLORS[meta.href] }} aria-hidden />
+                {a.title}
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
@@ -192,7 +217,17 @@ function Panorama() {
 
 function MoneyChart() {
   const { data, isError } = useFinanceEntries();
-  const months = useMemo(() => byMonth(data ?? []).slice(-6), [data]);
+  // Últimos 6 meses, inclusive os sem movimento: o gráfico não "pula" meses e dá para comparar.
+  const months = useMemo(() => {
+    const found = new Map(byMonth(data ?? []).map((m) => [m.key, m]));
+    const now = new Date();
+    return Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      return found.get(key) ?? { key, year: d.getFullYear(), month: d.getMonth(), income: 0, expense: 0 };
+    });
+  }, [data]);
+  const withMovement = months.filter((m) => m.income > 0 || m.expense > 0).length;
   return (
     <section aria-labelledby="dinheiro" className="anim-rise rounded-[22px] border border-line bg-surface p-5" style={delay(420)}>
       <SectionTitle
@@ -208,8 +243,8 @@ function MoneyChart() {
       {isError ? (
         <p className="py-10 text-center text-[14px] text-fg-muted">Não foi possível carregar o financeiro.</p>
       ) : !data ? (
-        <div className="h-[240px] animate-pulse rounded-2xl bg-surface-2" />
-      ) : months.length === 0 ? (
+        <div className="h-[200px] animate-pulse rounded-2xl bg-surface-2" />
+      ) : withMovement === 0 ? (
         <p className="py-10 text-center text-[14px] text-fg-muted">Ainda não há entradas ou saídas registradas.</p>
       ) : (
         <ColumnChart
@@ -221,6 +256,8 @@ function MoneyChart() {
           groups={months.map((m) => ({ label: `${formatShortMonth(m.year, m.month)}/${String(m.year).slice(2)}`, values: [m.income, m.expense] }))}
           format={formatMoney}
           extra={(g) => ({ label: "Sobrou no mês", value: formatMoney(g.values[0] - g.values[1]) })}
+          valueLabels
+          height={withMovement <= 2 ? 180 : 220}
         />
       )}
     </section>
@@ -366,13 +403,15 @@ export function PresidencyDesktopHome({ actions }: { actions?: React.ReactNode }
       </section>
 
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)]">
-        <Panorama />
-        <PendingSection limit={5} className="[&_h2]:text-[24px]" />
-      </div>
-
-      <div className={cn("grid grid-cols-1 gap-6", hasFinance && "xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]")}>
-        {hasFinance && <MoneyChart />}
-        <UpcomingDays />
+        <div className="flex min-w-0 flex-col gap-8">
+          <Panorama />
+          {hasFinance && <MoneyChart />}
+        </div>
+        {/* "Próximos dias" sobe para a coluna do "Precisa de você", que costuma ter pouco conteúdo. */}
+        <div className="flex min-w-0 flex-col gap-6">
+          <PendingSection limit={5} className="[&_h2]:text-[24px]" />
+          <UpcomingDays />
+        </div>
       </div>
 
       <section aria-labelledby="mes">

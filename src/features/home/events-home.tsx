@@ -84,7 +84,7 @@ function FlatTicket({ next, compact }: { next: NextEvent; compact?: boolean }) {
         <span className="block text-[12px] font-bold tracking-[0.12em] uppercase" style={{ color: info.color }}>
           {info.eyebrow}
         </span>
-        <span className={cn("mt-1 line-clamp-2 block font-display leading-tight font-extrabold", compact ? "text-[22px]" : "text-[26px]")}>{info.name}</span>
+        <span className={cn("mt-1 line-clamp-2 font-display leading-tight font-extrabold", compact ? "text-[22px]" : "text-[26px]")}>{info.name}</span>
         <span className="mt-2 block text-[12.5px] text-white/75">{info.dateLine}</span>
         <span className="block truncate text-[12px] text-white/55">{info.placeLine}</span>
       </span>
@@ -167,7 +167,7 @@ function TaskCard({ item, index }: { item: BoardTask; index: number }) {
         className={cn("press block rounded-xl border bg-surface p-3 hover:border-line-strong", item.overdue ? "border-danger/50" : "border-line")}
         style={{ borderLeft: `3px solid ${style.color}` }}
       >
-        <span className="line-clamp-2 block text-[13.5px] font-semibold">{item.task.title}</span>
+        <span className="line-clamp-2 text-[13.5px] font-semibold">{item.task.title}</span>
         <span className="mt-1 flex items-center justify-between gap-2 text-[12px]">
           <span className="truncate text-fg-subtle">{item.event.name}</span>
           {item.task.dueDate && (

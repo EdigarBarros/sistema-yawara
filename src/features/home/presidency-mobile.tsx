@@ -66,7 +66,8 @@ export function RaffleTile({ className }: { className?: string }) {
           <Ticket className="size-5" strokeWidth={2.2} aria-hidden />
         </span>
         <span className="min-w-0">
-          <strong className="block font-display text-[24px] leading-none font-extrabold">Rifa</strong>
+          {/* Com rifa ativa, o nome dela é o título (evita "Rifa / Rifa Yawara"). */}
+          <strong className="block truncate font-display text-[24px] leading-none font-extrabold">{featured ? featured.name : "Rifa"}</strong>
           <span className="block truncate text-[13px] font-semibold opacity-80">
             {failed
               ? "Não foi possível carregar"
@@ -74,8 +75,8 @@ export function RaffleTile({ className }: { className?: string }) {
                 ? "Carregando…"
                 : featured
                   ? active.length > 1
-                    ? `${featured.name} · +${active.length - 1} ${active.length === 2 ? "outra" : "outras"}`
-                    : featured.name
+                    ? `Rifa em andamento · +${active.length - 1} ${active.length === 2 ? "outra" : "outras"}`
+                    : "Rifa em andamento"
                   : canCreate
                     ? "Nenhuma rifa agora · toque para criar"
                     : "Nenhuma rifa em andamento"}
@@ -126,7 +127,7 @@ export function Tile({ href, icon: Icon, color, title, info, badge, index }: Til
   return (
     <Link
       href={href}
-      className="press anim-rise group relative flex min-h-[124px] flex-col justify-between rounded-[22px] border border-line bg-surface p-4 hover:border-line-strong"
+      className="press anim-rise group relative flex min-h-[124px] flex-col justify-start rounded-[22px] border border-line bg-surface p-4 hover:border-line-strong"
       style={delay(140 + index * 60)}
     >
       <span className="flex items-start justify-between">
@@ -144,7 +145,8 @@ export function Tile({ href, icon: Icon, color, title, info, badge, index }: Til
       </span>
       <span className="mt-3 block min-w-0">
         <strong className="block text-[17px] leading-tight font-semibold">{title}</strong>
-        <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-fg-muted">{info}</span>
+        {/* Altura fixa de 2 linhas: os títulos dos atalhos ficam alinhados lado a lado. */}
+        <span className="mt-0.5 line-clamp-2 min-h-[2.75em] text-[13px] leading-snug text-fg-muted">{info}</span>
       </span>
     </Link>
   );

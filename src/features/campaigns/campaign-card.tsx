@@ -50,7 +50,7 @@ export function CampaignCard({
       </span>
 
       <span className="mt-3 block min-w-0">
-        <span className="line-clamp-2 block font-display text-[21px] leading-tight font-bold">{c.name}</span>
+        <span className="line-clamp-2 font-display text-[21px] leading-tight font-bold">{c.name}</span>
         <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] text-fg-muted">
           <Gift className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
           <span className="truncate">{c.prize}</span>
