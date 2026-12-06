@@ -110,11 +110,15 @@ export function DepartmentChecklist({
 }
 
 /** Cargos agrupados por departamento para um <Select>. */
-export function RoleOptions({ roles }: { roles: Role[] }) {
-  const dir = useDirectory();
+/**
+ * Cargos agrupados por departamento, como <optgroup>/<option>. É uma função
+ * (e não um componente) de propósito: o seletor da Central só enxerga
+ * <option> escritos diretamente dentro dele, não dentro de componentes.
+ */
+export function roleOptionList(departments: Department[], roles: Role[]) {
   return (
     <>
-      {dir.departments.map((d) => {
+      {departments.map((d) => {
         const list = roles.filter((r) => r.departmentId === d.id);
         if (list.length === 0) return null;
         return (
@@ -630,7 +634,7 @@ function MemberEditBody({ onOpenChange, member }: { onOpenChange: (o: boolean) =
             }
           >
             <Select value={form.roleId} disabled={!rules.canChangeRole} onChange={(e) => setForm((f) => ({ ...f, roleId: e.target.value }))}>
-              <RoleOptions roles={roleOptions} />
+              {roleOptionList(dir.departments, roleOptions)}
             </Select>
           </Field>
           <Field label="Situação da conta" required hint={rules.self ? "Você não pode desativar a sua própria conta." : "Desativar bloqueia o login imediatamente."}>

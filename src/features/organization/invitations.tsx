@@ -27,7 +27,7 @@ import { DataTable, type Column } from "@/components/shared/data-table";
 import { FilterChips, SearchInput, Toolbar } from "@/components/shared/filters";
 import { EmptyState, ErrorState } from "@/components/shared/states";
 import { confirmAction } from "@/components/shared/confirm";
-import { DepartmentChecklist, ErrorLine, Notice, RoleOptions } from "./org-dialogs";
+import { DepartmentChecklist, ErrorLine, Notice, roleOptionList } from "./org-dialogs";
 import { assignableRoles, invitationStatusMeta, renewLock, revokeLock } from "./org-rules";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -253,7 +253,7 @@ function InviteBody({ onClose, onUnsavedChange }: { onClose: () => void; onUnsav
           <Field label="Cargo" required className="sm:col-span-2" hint="Só aparecem os cargos que você pode atribuir. O departamento vem do cargo.">
             <Select value={form.roleId} onChange={(e) => setForm((f) => ({ ...f, roleId: e.target.value }))}>
               <option value="">Selecione…</option>
-              <RoleOptions roles={roles} />
+              {roleOptionList(dir.departments, roles)}
             </Select>
           </Field>
           {canDepartments && (
