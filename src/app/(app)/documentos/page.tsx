@@ -3,10 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FilePlus2, FileText, FolderOpen, LayoutGrid, List } from "lucide-react";
-import type { InstitutionalDocument } from "@/types";
+import { ChevronRight, FilePlus2, FileText, Folder, FolderOpen, FolderPlus, LayoutGrid, List, Pencil, Trash2 } from "lucide-react";
+import type { DocumentFolder, InstitutionalDocument } from "@/types";
 import { useAccess } from "@/hooks/use-access";
-import { useDirectory, useDocumentCategories, useDocuments } from "@/hooks/use-data";
+import { useDirectory, useDocumentCategories, useDocumentFolders, useDocuments } from "@/hooks/use-data";
+import { useAction } from "@/hooks/use-action";
+import { services } from "@/services";
+import { folderLabel, folderPath, folderSubtree, MAX_FOLDER_DEPTH } from "@/lib/document-folders";
+import { canManageDocumentFolder } from "@/lib/policies";
+import { confirmAction } from "@/components/shared/confirm";
+import { FolderNameDialog } from "@/features/documents/folder-dialogs";
 import { DOCUMENT_STATUS } from "@/lib/labels";
 import { fileExtension, formatDate, formatRelative } from "@/lib/format";
 import { cn, matchesQuery } from "@/lib/utils";
@@ -41,23 +47,66 @@ export default function DocumentsPage() {
   const enabled = access.canModule("documents");
   const { data, isLoading, isError, error, refetch } = useDocuments(enabled);
   const { data: categories, isError: categoriesFailed, refetch: refetchCategories } = useDocumentCategories();
-  const [category, setCategory] = useState("");
+  const { data: folderData, isError: foldersFailed, refetch: refetchFolders } = useDocumentFolders(enabled);
+  const folders = folderData ?? [];
+  // Categoria e pasta ficam no endereço: voltar de um documento retorna à mesma pasta.
+  const category = params.get("categoria") ?? "";
+  const rawFolder = params.get("pasta") ?? "";
+  const currentFolder = folders.find((f) => f.id === rawFolder && f.categoryId === category);
+  const folderId = currentFolder?.id ?? "";
+  const [folderDialog, setFolderDialog] = useState<null | { mode: "create" } | { mode: "rename"; folder: DocumentFolder }>(null);
+  const removeFolder = useAction((id: string) => services.documents.deleteFolder(id), { success: "Pasta apagada" });
   const [dep, setDep] = useState("");
   const [status, setStatus] = useState<StatusFilter>("active");
   const [sort, setSort] = useState("recent");
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"list" | "cards">("list");
   const createOpen = params.get("novo") === "1" && access.can("documents.create");
-  const setCreateOpen = (o: boolean) => router.replace(o ? `${pathname}?novo=1` : pathname, { scroll: false });
+  const go = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(changes)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+  const setCreateOpen = (o: boolean) => go({ novo: o ? "1" : null });
+  const setCategory = (id: string) => go({ categoria: id || null, pasta: null });
+  const openFolder = (id: string | null) => go({ pasta: id });
 
   if (!enabled) return <RestrictedState />;
 
   const catName = (id: string) => categories?.find((c) => c.id === id)?.name ?? "—";
   const base = (data ?? []).filter((d) => (status === "all" ? true : status === "archived" ? d.status === "archived" : d.status !== "archived"));
+  const searching = query.trim().length > 0;
+  // Pasta aberta: só o que está nela. Buscando: tudo o que está dentro da pasta (e subpastas) ou da categoria.
+  const scope = searching && folderId ? folderSubtree(folders, folderId) : null;
+  const inPlace = (d: InstitutionalDocument) => {
+    if (!category) return true;
+    if (d.categoryId !== category) return false;
+    if (scope) return !!d.folderId && scope.has(d.folderId);
+    if (searching) return true;
+    // Documento com pasta que não existe mais (ou de outra categoria) aparece na raiz.
+    const own = d.folderId && folders.some((f) => f.id === d.folderId && f.categoryId === d.categoryId) ? d.folderId : "";
+    return own === folderId;
+  };
+  const subfolders =
+    category && !searching
+      ? folders.filter((f) => f.categoryId === category && (f.parentId ?? "") === folderId).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+      : [];
+  const folderCount = (id: string) => {
+    const tree = folderSubtree(folders, id);
+    return base.filter((d) => d.folderId && tree.has(d.folderId)).length;
+  };
+  const place = (d: InstitutionalDocument) => {
+    const path = d.folderId ? folderLabel(folders, d.folderId) : "";
+    return path ? `${catName(d.categoryId)} / ${path}` : catName(d.categoryId);
+  };
   const rows = base
-    .filter((d) => !category || d.categoryId === category)
+    .filter(inPlace)
     .filter((d) => !dep || d.departmentId === dep)
-    .filter((d) => matchesQuery(query, d.name, d.description, catName(d.categoryId), d.versions.at(-1)?.file?.name))
+    .filter((d) => matchesQuery(query, d.name, d.description, place(d), d.versions.at(-1)?.file?.name))
     .sort((a, b) => (sort === "recent" ? b.updatedAt.localeCompare(a.updatedAt) : sort === "oldest" ? a.updatedAt.localeCompare(b.updatedAt) : a.name.localeCompare(b.name)));
 
   const columns: Column<InstitutionalDocument>[] = [
@@ -72,7 +121,7 @@ export default function DocumentsPage() {
               <span className="truncate">{d.name}</span>
               {d.sample && <DemoTag />}
             </p>
-            <p className="truncate text-[12px] text-fg-subtle">{catName(d.categoryId)}</p>
+            <p className="truncate text-[12px] text-fg-subtle">{place(d)}</p>
           </div>
         </div>
       ),
@@ -206,9 +255,107 @@ export default function DocumentsPage() {
                   { value: "name", label: "Nome (A–Z)" },
                 ]}
               />
-              <SearchInput value={query} onChange={setQuery} placeholder="Buscar documento" className="w-full sm:w-60" />
+              <SearchInput value={query} onChange={setQuery} placeholder={folderId ? "Buscar nesta pasta" : category ? "Buscar nesta categoria" : "Buscar documento"} className="w-full sm:w-60" />
             </div>
           </div>
+
+          {category && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5 sm:px-5">
+              <nav aria-label="Pastas" className="flex min-w-0 flex-wrap items-center gap-1 text-[13px]">
+                <button
+                  type="button"
+                  onClick={() => openFolder(null)}
+                  className={cn("rounded-md px-1.5 py-1 hover:bg-surface-2", folderId ? "text-fg-muted" : "font-semibold text-fg")}
+                  aria-current={folderId ? undefined : "page"}
+                >
+                  {catName(category)}
+                </button>
+                {folderPath(folders, folderId).map((f) => (
+                  <span key={f.id} className="flex items-center gap-1">
+                    <ChevronRight className="size-3.5 text-fg-subtle" aria-hidden />
+                    <button
+                      type="button"
+                      onClick={() => openFolder(f.id)}
+                      className={cn("max-w-[14rem] truncate rounded-md px-1.5 py-1 hover:bg-surface-2", f.id === folderId ? "font-semibold text-fg" : "text-fg-muted")}
+                      aria-current={f.id === folderId ? "page" : undefined}
+                    >
+                      {f.name}
+                    </button>
+                  </span>
+                ))}
+              </nav>
+              <div className="flex items-center gap-1">
+                {currentFolder && access.ctx && canManageDocumentFolder(access.ctx, currentFolder) && (
+                  <>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Renomear a pasta ${currentFolder.name}`} onClick={() => setFolderDialog({ mode: "rename", folder: currentFolder })}>
+                      <Pencil />
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Apagar a pasta ${currentFolder.name}`}
+                      onClick={async () => {
+                        const ok = await confirmAction({
+                          title: `Apagar a pasta “${currentFolder.name}”?`,
+                          description: "Só pastas vazias podem ser apagadas: sem subpastas e sem documentos (inclusive arquivados). Nenhum documento é apagado.",
+                          confirmLabel: "Apagar pasta",
+                          tone: "danger",
+                        });
+                        if (!ok) return;
+                        const done = await removeFolder.runSafe(currentFolder.id);
+                        if (done !== undefined) openFolder(currentFolder.parentId ?? null);
+                      }}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </>
+                )}
+                {access.can("documents.create") && folderPath(folders, folderId).length < MAX_FOLDER_DEPTH && (
+                  <Button size="sm" variant="secondary" onClick={() => setFolderDialog({ mode: "create" })}>
+                    <FolderPlus /> Nova pasta
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {foldersFailed && (
+            <p role="alert" className="border-b border-line px-5 py-2 text-[12px] text-danger">
+              Não foi possível carregar as pastas.{" "}
+              <button type="button" onClick={() => refetchFolders()} className="font-semibold underline-offset-2 hover:underline">
+                Tentar novamente
+              </button>
+            </p>
+          )}
+
+          {subfolders.length > 0 && (
+            <ul aria-label="Pastas" className="grid gap-2 border-b border-line p-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-3">
+              {subfolders.map((f) => {
+                const n = folderCount(f.id);
+                const inner = folders.filter((x) => x.parentId === f.id).length;
+                return (
+                  <li key={f.id}>
+                    <button
+                      type="button"
+                      onClick={() => openFolder(f.id)}
+                      className="flex w-full items-center gap-3 rounded-xl border border-line bg-sunken px-3.5 py-3 text-left transition-colors hover:border-gold/40"
+                    >
+                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-gold/10 text-gold-fg">
+                        <Folder className="size-5" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">{f.name}</span>
+                        <span className="block text-[12px] text-fg-subtle">
+                          {n === 0 ? "Vazia" : `${n} documento${n > 1 ? "s" : ""}`}
+                          {inner > 0 && ` · ${inner} subpasta${inner > 1 ? "s" : ""}`}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
           {isError ? (
             <ErrorState message={errorMessage(error)} onRetry={() => refetch()} />
@@ -226,18 +373,32 @@ export default function DocumentsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{d.name}</p>
                     <p className="truncate text-[12px] text-fg-subtle">
-                      {catName(d.categoryId)} · v{d.versions.length} · {formatRelative(d.updatedAt)}
+                      {place(d)} · v{d.versions.length} · {formatRelative(d.updatedAt)}
                     </p>
                   </div>
                   <StatusBadge meta={DOCUMENT_STATUS[d.status]} />
                 </div>
               )}
-              empty={<EmptyState icon={<FileText />} title="Nenhum documento encontrado" description="Ajuste a busca, a categoria ou os filtros." />}
+              empty={
+                category && !searching ? (
+                  subfolders.length > 0 ? null : (
+                    <EmptyState icon={<FolderOpen />} title={folderId ? "Pasta vazia" : "Nenhum documento aqui"} description="Adicione um documento ou crie uma pasta para organizar." />
+                  )
+                ) : (
+                  <EmptyState icon={<FileText />} title="Nenhum documento encontrado" description="Ajuste a busca, a categoria ou os filtros." />
+                )
+              }
             />
           ) : isLoading ? (
             <TableSkeleton />
           ) : rows.length === 0 ? (
-            <EmptyState icon={<FileText />} title="Nenhum documento encontrado" description="Ajuste a busca, a categoria ou os filtros." />
+            category && !searching ? (
+              subfolders.length > 0 ? null : (
+                <EmptyState icon={<FolderOpen />} title={folderId ? "Pasta vazia" : "Nenhum documento aqui"} description="Adicione um documento ou crie uma pasta para organizar." />
+              )
+            ) : (
+              <EmptyState icon={<FileText />} title="Nenhum documento encontrado" description="Ajuste a busca, a categoria ou os filtros." />
+            )
           ) : (
             <ul className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
               {rows.map((d) => (
@@ -252,7 +413,7 @@ export default function DocumentsPage() {
                       <p className="mt-1 line-clamp-2 text-[12.5px] text-fg-muted">{d.description}</p>
                     </div>
                     <p className="text-[12px] text-fg-subtle">
-                      {catName(d.categoryId)} · v{d.versions.length} · {formatRelative(d.updatedAt)}
+                      {place(d)} · v{d.versions.length} · {formatRelative(d.updatedAt)}
                     </p>
                   </Link>
                 </li>
@@ -261,7 +422,18 @@ export default function DocumentsPage() {
           )}
         </section>
       </div>
-      <AddDocumentDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <AddDocumentDialog open={createOpen} onOpenChange={setCreateOpen} defaultCategoryId={category || undefined} defaultFolderId={folderId || undefined} />
+      {folderDialog?.mode === "create" && category && (
+        <FolderNameDialog
+          open
+          onOpenChange={(o) => !o && setFolderDialog(null)}
+          mode="create"
+          categoryId={category}
+          parentId={folderId || null}
+          where={[catName(category), ...folderPath(folders, folderId).map((f) => f.name)].join(" / ")}
+        />
+      )}
+      {folderDialog?.mode === "rename" && <FolderNameDialog open onOpenChange={(o) => !o && setFolderDialog(null)} mode="rename" folder={folderDialog.folder} />}
     </>
   );
 }

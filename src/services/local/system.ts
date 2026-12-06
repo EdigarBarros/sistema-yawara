@@ -69,6 +69,25 @@ export const localSettings: SettingsService = {
     });
   },
 
+  async deleteDocumentCategory(id) {
+    await latency();
+    commit((db) => {
+      const ctx = accessContext(db);
+      requirePermission(ctx, "settings.edit", "Seu perfil não pode alterar categorias.");
+      findOrThrow(db.documentCategories, id, "Categoria");
+      const inUse = db.documents.filter((d) => d.categoryId === id).length;
+      if (inUse > 0) {
+        throw new ServiceError(
+          "conflict",
+          `Esta categoria tem ${inUse} documento${inUse > 1 ? "s" : ""} (contando os arquivados). Mude a categoria deles antes de apagá-la.`,
+        );
+      }
+      db.documentCategories = db.documentCategories.filter((c) => c.id !== id);
+      // Pastas da categoria estão vazias (não há documentos nela): saem junto.
+      db.documentFolders = db.documentFolders.filter((f) => f.categoryId !== id);
+    });
+  },
+
   async createFinanceCategory(name, type) {
     await latency();
     return commit((db) => {

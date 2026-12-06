@@ -9,7 +9,8 @@ import type { DocumentLinks } from "@/types";
 import { services } from "@/services";
 import { useAccess } from "@/hooks/use-access";
 import { useAction } from "@/hooks/use-action";
-import { useDirectory, useDocumentCategories } from "@/hooks/use-data";
+import { useDirectory, useDocumentCategories, useDocumentFolders } from "@/hooks/use-data";
+import { folderOptions } from "@/lib/document-folders";
 import { audienceSchema, audienceError, requiredText } from "@/lib/validation";
 import { emptyAudience } from "@/lib/permissions";
 import { liveRegister } from "@/lib/forms";
@@ -44,6 +45,7 @@ const schema = z.object({
   name: requiredText("o nome do documento", 3),
   description: z.string().trim().max(500),
   categoryId: z.string().min(1, "Escolha a categoria."),
+  folderId: z.string(),
   departmentId: z.string().min(1, "Escolha o departamento."),
   status: z.enum(["current", "draft"]),
   access: audienceSchema,
@@ -55,6 +57,8 @@ interface Props {
   onOpenChange: (o: boolean) => void;
   links?: DocumentLinks;
   defaultCategoryId?: string;
+  /** Pasta já escolhida (ao adicionar de dentro de uma pasta). */
+  defaultFolderId?: string;
   /** Ao concluir: abre o documento (padrão) ou permanece na tela atual. */
   stay?: boolean;
   onCreated?: (id: string) => void;
@@ -68,11 +72,12 @@ export function AddDocumentDialog(props: Props) {
   );
 }
 
-function AddDocumentBody({ onOpenChange, links, defaultCategoryId, stay, onCreated }: Props) {
+function AddDocumentBody({ onOpenChange, links, defaultCategoryId, defaultFolderId, stay, onCreated }: Props) {
   const router = useRouter();
   const access = useAccess();
   const dir = useDirectory();
   const { data: categories, isError: categoriesFailed } = useDocumentCategories();
+  const { data: folders } = useDocumentFolders();
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string>();
   const [serverError, setServerError] = useState<string>();
@@ -83,6 +88,7 @@ function AddDocumentBody({ onOpenChange, links, defaultCategoryId, stay, onCreat
       name: "",
       description: "",
       categoryId: defaultCategoryId ?? "",
+      folderId: defaultFolderId ?? "",
       departmentId: access.role?.departmentId ?? "",
       status: "current",
       access: emptyAudience("department"),
@@ -92,12 +98,14 @@ function AddDocumentBody({ onOpenChange, links, defaultCategoryId, stay, onCreat
   const { control, handleSubmit, formState, setValue, getValues } = form;
   const accessValue = useWatch({ control, name: "access" });
   const departmentId = useWatch({ control, name: "departmentId" });
+  const categoryId = useWatch({ control, name: "categoryId" });
+  const folderChoices = categoryId ? folderOptions(folders ?? [], categoryId) : [];
 
   // O arquivo vai como argumento: um reenvio após falha de conexão só reaproveita a requisição se nada mudou.
   const create = useAction(
     (v: Values, chosen: File) =>
       services.documents.create(
-        { ...v, access: v.access.scope === "department" ? { ...v.access, departmentId: v.departmentId } : v.access, links },
+        { ...v, folderId: v.folderId || null, access: v.access.scope === "department" ? { ...v.access, departmentId: v.departmentId } : v.access, links },
         chosen,
       ),
     {
@@ -194,11 +202,26 @@ function AddDocumentBody({ onOpenChange, links, defaultCategoryId, stay, onCreat
             required
             error={categoriesFailed ? "Não foi possível carregar as categorias. Feche e abra o formulário para tentar de novo." : formState.errors.categoryId?.message}
           >
-            <Select {...register("categoryId")}>
+            <Select
+              {...register("categoryId", {
+                // Trocar a categoria tira o documento da pasta (cada pasta pertence a uma categoria).
+                onChange: () => setValue("folderId", ""),
+              })}
+            >
               <option value="">Selecione…</option>
               {categories?.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Pasta" optional hint={categoryId && folderChoices.length === 0 ? "Esta categoria ainda não tem pastas." : undefined}>
+            <Select {...register("folderId")} disabled={!categoryId || folderChoices.length === 0}>
+              <option value="">Sem pasta (raiz da categoria)</option>
+              {folderChoices.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
                 </option>
               ))}
             </Select>

@@ -123,6 +123,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Pastas de documentos: só organizam (nome, categoria, pasta-mãe). Quem vê
+    // cada documento continua sendo o público do próprio documento.
+    match /documentFolders/{id} {
+      allow read: if active();
+      allow write: if false;
+    }
+
     match /financeCategories/{id} {
       allow read: if active();
       allow write: if false;

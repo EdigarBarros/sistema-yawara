@@ -6,6 +6,22 @@ export interface DocumentCategory {
   description?: string;
 }
 
+/**
+ * Pasta dentro de uma categoria (ex.: Contratos → Patrocínios). Pode ter
+ * subpastas (`parentId`). Serve só para organizar: quem vê cada documento
+ * continua sendo definido pelo compartilhamento do próprio documento.
+ */
+export interface DocumentFolder {
+  id: ID;
+  name: string;
+  categoryId: ID;
+  /** Pasta-mãe; ausente/`null` = pasta na raiz da categoria. */
+  parentId?: ID | null;
+  createdBy: ID;
+  createdAt: ISODateTime;
+  updatedAt?: ISODateTime;
+}
+
 export type DocumentStatus = "current" | "draft" | "archived";
 
 export interface DocumentVersion {
@@ -28,6 +44,8 @@ export interface InstitutionalDocument {
   name: string;
   description: string;
   categoryId: ID;
+  /** Pasta dentro da categoria; ausente/`null` = raiz da categoria. */
+  folderId?: ID | null;
   departmentId: ID;
   access: Audience;
   status: DocumentStatus;

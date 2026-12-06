@@ -4,7 +4,9 @@
  * LEITURAS (Firestore, com regras de segurança):
  *  - documentos: `documents/{id}` filtrado por `readers` (ou tudo para quem
  *    tem documents.admin), com metadados e todas as versões;
- *  - categorias: `documentCategories` (qualquer conta ativa).
+ *  - categorias: `documentCategories` (qualquer conta ativa);
+ *  - pastas: `documentFolders` (qualquer conta ativa; só organizam — quem vê
+ *    cada documento continua sendo o público do próprio documento).
  *
  * ESCRITAS: função chamável `documentsApi` — o servidor confere permissões,
  * categoria, departamento, público e vínculos, recalcula quem pode ver o
@@ -18,7 +20,7 @@
  * do envio, só para avisar mais cedo — a conferência que vale é a do servidor.
  */
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
-import type { Audience, DocumentCategory, InstitutionalDocument } from "@/types";
+import type { Audience, DocumentCategory, DocumentFolder, InstitutionalDocument } from "@/types";
 import type { DocumentInput, DocumentService } from "../contracts";
 import { ServiceError } from "../errors";
 import { firebase } from "./app";
@@ -115,7 +117,7 @@ function acceptableFile(file: File | Blob, name?: string): { blob: Blob; name: s
 
 const AUDIENCE_KEYS = ["scope", "departmentId", "roleIds", "userIds"] as const;
 const LINK_KEYS = ["eventId", "meetingId", "projectId"] as const;
-const UPDATE_KEYS = ["name", "description", "categoryId", "departmentId", "status"] as const;
+const UPDATE_KEYS = ["name", "description", "categoryId", "folderId", "departmentId", "status"] as const;
 
 /** Ids viram parte do caminho do documento: recusa barras e caracteres estranhos. */
 function safeId(id: string) {
@@ -143,6 +145,7 @@ function createPayload(input: DocumentInput) {
     name: input.name,
     description: input.description ?? "",
     categoryId: input.categoryId,
+    folderId: input.folderId || null,
     departmentId: input.departmentId,
     status: input.status,
     access: audiencePayload(input.access),
@@ -259,5 +262,32 @@ export const firebaseDocuments: DocumentService = {
     const rid = takeRequestId();
     safeId(id);
     return normalize(await callApi<InstitutionalDocument>("documents", "restore", { id }, rid));
+  },
+
+  async listFolders() {
+    await requireModuleEnabled();
+    try {
+      const snap = await getDocs(collection(firebase().db, "documentFolders"));
+      return snap.docs.map((d) => fromSnap<DocumentFolder>(d));
+    } catch (error) {
+      throw mapFirestoreError(error, "As pastas de documentos não estão disponíveis para o seu perfil.");
+    }
+  },
+
+  async createFolder({ name, categoryId, parentId }) {
+    const rid = takeRequestId();
+    return callApi<DocumentFolder>("documents", "createFolder", { name, categoryId, parentId: parentId || null }, rid);
+  },
+
+  async renameFolder(id, name) {
+    const rid = takeRequestId();
+    safeId(id);
+    return callApi<DocumentFolder>("documents", "renameFolder", { id, name }, rid);
+  },
+
+  async deleteFolder(id) {
+    const rid = takeRequestId();
+    safeId(id);
+    await callApi<{ id: string }>("documents", "deleteFolder", { id }, rid);
   },
 };

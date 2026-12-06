@@ -23,6 +23,7 @@ export const RESOURCE_LABELS: Record<string, string> = {
   invitation: "Convite",
   settings: "Configurações",
   documentCategory: "Categoria de documento",
+  documentFolder: "Pasta de documentos",
   financeCategory: "Categoria financeira",
   session: "Sessão",
   // Operação recusada antes de identificar o registro.

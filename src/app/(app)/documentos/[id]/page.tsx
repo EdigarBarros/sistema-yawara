@@ -10,7 +10,8 @@ import { downloadName } from "@/services/firebase/files";
 import { isSafeLink } from "@/lib/file-links";
 import { useAccess } from "@/hooks/use-access";
 import { useAction } from "@/hooks/use-action";
-import { useDirectory, useDocument, useDocumentCategories } from "@/hooks/use-data";
+import { useDirectory, useDocument, useDocumentCategories, useDocumentFolders } from "@/hooks/use-data";
+import { folderLabel } from "@/lib/document-folders";
 import { useBreadcrumbTitle } from "@/stores/breadcrumb";
 import { canArchiveDocument, canEditDocument } from "@/lib/policies";
 import { DOCUMENT_STATUS } from "@/lib/labels";
@@ -138,6 +139,7 @@ export default function DocumentDetailPage() {
   const dir = useDirectory();
   const { data: doc, isLoading, isError, error, refetch } = useDocument(id);
   const { data: categories } = useDocumentCategories();
+  const { data: folders } = useDocumentFolders();
   useBreadcrumbTitle(`/documentos/${id}`, doc?.name);
   const [dialog, setDialog] = useState<"edit" | "share" | "version" | null>(null);
   const archive = useAction(() => services.documents.archive(id), { success: "Documento arquivado", successDescription: "Continua disponível para consulta em “Arquivados”." });
@@ -253,6 +255,7 @@ export default function DocumentDetailPage() {
             <DetailList
               items={[
                 { label: "Categoria", value: category ?? "—" },
+                { label: "Pasta", value: (doc.folderId && folderLabel(folders ?? [], doc.folderId)) || "—" },
                 { label: "Departamento", value: dir.department(doc.departmentId)?.name ?? "—" },
                 { label: "Formato", value: current.file ? (current.file.url ? "Link externo" : fileExtension(current.file.name)) : "—" },
                 { label: "Tamanho", value: current.file ? (current.file.url ? "—" : formatBytes(current.file.size)) : "—" },
