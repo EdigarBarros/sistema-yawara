@@ -13,6 +13,7 @@
  * de navegador ou de servidor.
  */
 import type { AccessSnapshot, Audience, ID, Member, Permission, Role } from "@/types";
+import { normalizeSupportRole } from "./support";
 
 export const TOKEN = {
   all: "all",
@@ -90,10 +91,11 @@ export function readersFor(audiences: { audience: Audience; fallbackDepartmentId
 /** Retrato de autorização efetiva (gravado pelo servidor em `userAccess/{uid}`). */
 export function computeAccess(
   member: Pick<Member, "id" | "status" | "departmentIds" | "roleId">,
-  role: Role | undefined,
+  rawRole: Role | undefined,
   previousVersion = 0,
   updatedAt = new Date().toISOString(),
 ): AccessSnapshot {
+  const role = normalizeSupportRole(rawRole);
   const usable = !!role && role.active && member.status === "active";
   return {
     uid: member.id,

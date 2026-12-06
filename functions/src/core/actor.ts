@@ -11,7 +11,7 @@ import type { Transaction } from "firebase-admin/firestore";
 import type { AccessContext } from "@/lib/permissions";
 import { hasPermission } from "@/lib/permissions";
 import { userTokens } from "@/lib/access-tokens";
-import { isSupportRole } from "@/lib/support";
+import { isSupportRole, normalizeSupportRole } from "@/lib/support";
 import type { Member, ModuleKey, Permission, Role, SystemSettings } from "@/types";
 import { db } from "./admin";
 import { AppError, fail } from "./errors";
@@ -45,7 +45,7 @@ export function memberFromDoc(id: string, data: FirebaseFirestore.DocumentData):
 }
 
 export function roleFromDoc(id: string, data: FirebaseFirestore.DocumentData): Role {
-  return {
+  return normalizeSupportRole({
     id,
     name: data.name,
     description: data.description ?? "",
@@ -57,7 +57,7 @@ export function roleFromDoc(id: string, data: FirebaseFirestore.DocumentData): R
     homePreset: data.homePreset,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
-  };
+  });
 }
 
 export function buildActor(member: Member, role: Role): Actor {

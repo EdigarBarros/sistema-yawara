@@ -1,5 +1,6 @@
 import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
 import type { Department, Invitation, Member, Role } from "@/types";
+import { normalizeSupportRole } from "@/lib/support";
 import type { InvitationResult, OrganizationService } from "../contracts";
 import { ServiceError } from "../errors";
 import { firebase } from "./app";
@@ -20,7 +21,7 @@ export const firebaseOrganization: OrganizationService = {
       }
       return {
         departments: deps.docs.map((d) => fromSnap<Department>(d)),
-        roles: roles.docs.map((d) => fromSnap<Role>(d)),
+        roles: roles.docs.map((d) => normalizeSupportRole(fromSnap<Role>(d))),
         members: members.docs.map((d) => ({ ...fromSnap<Member>(d), email: emails.get(d.id) ?? "" })),
       };
     } catch (error) {
