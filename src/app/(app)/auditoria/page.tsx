@@ -21,6 +21,8 @@ import { Badge } from "@/components/ui/misc";
 import { PageHeader } from "@/components/shared/page";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { FilterSelect, Toolbar } from "@/components/shared/filters";
+import { FilterField, MobileFilters } from "@/components/shared/mobile-filters";
+import { useIsPhone } from "@/hooks/use-media";
 import { DemoNotice, EmptyState, ErrorState, RestrictedState } from "@/components/shared/states";
 import { confirmAction } from "@/components/shared/confirm";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/menu";
@@ -84,6 +86,7 @@ export default function AuditPage() {
   const allowed = access.can("audit.view");
   const [filter, setFilter] = useState<ActiveFilter>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const phone = useIsPhone();
 
   const audit = useInfiniteQuery({
     queryKey: [uid, "audit", filter?.field ?? "", filter?.value ?? ""],
@@ -209,6 +212,31 @@ export default function AuditPage() {
   ];
 
   const memberOptions = [...dir.members].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((m) => ({ value: m.id, label: m.name }));
+  const moduleSelect = (
+    <FilterSelect
+      label="Módulo"
+      value={valueOf("module")}
+      onChange={choose("module")}
+      options={[{ value: "", label: "Todos os módulos" }, ...MODULES.map((m) => ({ value: m.key, label: m.label })), { value: "auth", label: "Acesso e contas" }]}
+    />
+  );
+  const authorSelect = <FilterSelect label="Autor" value={valueOf("actorId")} onChange={choose("actorId")} options={[{ value: "", label: "Todos os autores" }, ...memberOptions]} />;
+  const outcomeSelect = (
+    <FilterSelect
+      label="Resultado"
+      value={valueOf("outcome")}
+      onChange={choose("outcome")}
+      options={[{ value: "", label: "Todos os resultados" }, ...Object.entries(OUTCOMES).map(([value, o]) => ({ value, label: o.label }))]}
+    />
+  );
+  const recordBadge = filter?.field === "resourceId" && (
+    <Badge tone="gold" className="h-8 gap-2 pr-1">
+      Só um registro
+      <button type="button" onClick={() => setFilter(null)} aria-label="Remover filtro de registro" className="grid size-5 place-items-center rounded-full hover:bg-gold/20">
+        <X className="size-3" />
+      </button>
+    </Badge>
+  );
 
   return (
     <>
@@ -258,32 +286,27 @@ export default function AuditPage() {
       )}
 
       <section className="rounded-xl border border-line bg-surface">
-        <Toolbar>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <FilterSelect
-              label="Módulo"
-              value={valueOf("module")}
-              onChange={choose("module")}
-              options={[{ value: "", label: "Todos os módulos" }, ...MODULES.map((m) => ({ value: m.key, label: m.label })), { value: "auth", label: "Acesso e contas" }]}
-            />
-            <FilterSelect label="Autor" value={valueOf("actorId")} onChange={choose("actorId")} options={[{ value: "", label: "Todos os autores" }, ...memberOptions]} />
-            <FilterSelect
-              label="Resultado"
-              value={valueOf("outcome")}
-              onChange={choose("outcome")}
-              options={[{ value: "", label: "Todos os resultados" }, ...Object.entries(OUTCOMES).map(([value, o]) => ({ value, label: o.label }))]}
-            />
-            {filter?.field === "resourceId" && (
-              <Badge tone="gold" className="h-8 gap-2 pr-1">
-                Só um registro
-                <button type="button" onClick={() => setFilter(null)} aria-label="Remover filtro de registro" className="grid size-5 place-items-center rounded-full hover:bg-gold/20">
-                  <X className="size-3" />
-                </button>
-              </Badge>
-            )}
+        {phone ? (
+          <div className="space-y-2 border-b border-line p-3">
+            <MobileFilters active={filter && filter.field !== "resourceId" ? 1 : 0} onClear={() => setFilter(null)} resultLabel="Ver registros">
+              <p className="text-[13px] text-fg-muted">Um filtro por vez: ao escolher outro, o anterior é substituído.</p>
+              <FilterField label="Módulo">{moduleSelect}</FilterField>
+              <FilterField label="Autor">{authorSelect}</FilterField>
+              <FilterField label="Resultado">{outcomeSelect}</FilterField>
+            </MobileFilters>
+            {recordBadge}
           </div>
-          <p className="text-[12px] text-fg-subtle lg:max-w-[260px] lg:text-right">Um filtro por vez: ao escolher outro, o anterior é substituído.</p>
-        </Toolbar>
+        ) : (
+          <Toolbar>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              {moduleSelect}
+              {authorSelect}
+              {outcomeSelect}
+              {recordBadge}
+            </div>
+            <p className="text-[12px] text-fg-subtle lg:max-w-[260px] lg:text-right">Um filtro por vez: ao escolher outro, o anterior é substituído.</p>
+          </Toolbar>
+        )}
 
         {audit.isError && !audit.data ? (
           <ErrorState message={errorMessage(audit.error)} onRetry={() => void audit.refetch()} />

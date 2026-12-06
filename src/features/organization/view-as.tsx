@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Eye, LogOut } from "lucide-react";
+import { Eye, LogOut, Pencil } from "lucide-react";
 import type { Member } from "@/types";
 import { services } from "@/services";
 import { useAccess } from "@/hooks/use-access";
@@ -11,6 +11,8 @@ import { isDemoMode } from "@/lib/mode";
 import { isSupportRole } from "@/lib/support";
 import { useSession } from "@/stores/session";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/shared/confirm";
+import { cn } from "@/lib/utils";
 
 /**
  * "Ver como" (só a conta de Suporte do sistema): a interface passa a usar a
@@ -23,9 +25,8 @@ export function ViewAsButton({ member }: { member: Member }) {
   const access = useAccess();
   const dir = useDirectory();
   const viewAs = useSession((s) => s.viewAs);
-  const start = useAction(() => services.organization.startViewAs(member.id), {
-    success: `Você está vendo a Central como ${member.name}`,
-  });
+  // Sem aviso passageiro: a faixa fixa do topo já diz de quem é a visão.
+  const start = useAction(() => services.organization.startViewAs(member.id));
 
   const allowed =
     !viewAs && isSupportRole(access.role?.id) && member.id !== access.user?.id && member.status === "active" && !isSupportRole(member.roleId);
@@ -43,6 +44,7 @@ export function ViewAsButton({ member }: { member: Member }) {
           name: target.name,
           roleName: dir.role(target.roleId)?.name,
           realUid: access.user.id,
+          acting: false,
           returnTo: `${window.location.pathname}${window.location.search}`,
         };
         // Demonstração: troca a identidade aqui. Firebase: a ponte de sessão troca quando o retrato da pessoa chega.
@@ -55,7 +57,10 @@ export function ViewAsButton({ member }: { member: Member }) {
   );
 }
 
-/** Faixa fixa no topo enquanto o suporte está na visão de outra pessoa. */
+/**
+ * Faixa fixa (junto com o topo) enquanto o suporte está na visão de outra pessoa.
+ * Começa só para olhar; "Agir como" libera as alterações, que ficam no nome dela.
+ */
 export function ViewAsBanner() {
   const router = useRouter();
   const viewAs = useSession((s) => s.viewAs);
@@ -65,6 +70,7 @@ export function ViewAsBanner() {
     await services.organization.stopViewAs(viewAs.uid).catch(() => undefined);
   });
   if (!viewAs) return null;
+  const first = viewAs.name.split(" ")[0];
 
   const leave = async () => {
     const returnTo = viewAs.returnTo || "/inicio";
@@ -72,24 +78,67 @@ export function ViewAsBanner() {
     await stop.runSafe();
     router.push(returnTo);
   };
+  const toggleActing = async () => {
+    if (!viewAs.acting) {
+      const ok = await confirmAction({
+        title: `Agir como ${first}?`,
+        description: `A partir de agora, o que você fizer (vendas, edições, exclusões) será gravado no nome de ${viewAs.name}. A auditoria registra que foi o suporte agindo em nome dela(e). Dá para voltar a só olhar quando quiser.`,
+        confirmLabel: `Agir como ${first}`,
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
+    const current = useSession.getState().viewAs;
+    if (current) useSession.setState({ viewAs: { ...current, acting: !current.acting } });
+  };
 
   return (
-    <div role="status" className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-[linear-gradient(90deg,#b28413,#e1af37,#b28413)] px-4 py-2 text-center text-[13px] text-[#1a1200] shadow-md">
-      <span className="inline-flex items-center gap-2">
-        <Eye className="size-4 shrink-0" aria-hidden />
-        <span>
-          Você está vendo como <b>{viewAs.name}</b>
-          {viewAs.roleName ? ` (${viewAs.roleName})` : ""} · tudo o que fizer fica no nome dele(a)
+    <div
+      role="status"
+      className={cn(
+        "flex items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-[13px] shadow-md sm:justify-center sm:px-4",
+        viewAs.acting ? "bg-[linear-gradient(90deg,#9f2a22,#c0392f,#9f2a22)] text-white" : "bg-[linear-gradient(90deg,#b28413,#e1af37,#b28413)] text-[#1a1200]",
+      )}
+    >
+      <span className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+        {viewAs.acting ? <Pencil className="size-4 shrink-0" aria-hidden /> : <Eye className="size-4 shrink-0" aria-hidden />}
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate">
+            {viewAs.acting ? "Agindo como" : "Vendo como"} <b>{viewAs.name}</b>
+            <span className="hidden sm:inline">{viewAs.roleName ? ` (${viewAs.roleName})` : ""}</span>
+          </span>
+          <span className="block truncate text-[12px] opacity-85">{viewAs.acting ? "Fica no nome dela(e)" : "Só olhando"}
+            <span className="hidden sm:inline">{viewAs.acting ? ": o que fizer é gravado" : ": nada é gravado"}</span></span>
         </span>
       </span>
-      <button
-        type="button"
-        onClick={leave}
-        disabled={stop.pending}
-        className="press inline-flex items-center gap-1.5 rounded-full bg-[#1a1200] px-3 py-1 text-[12.5px] font-bold text-[#f3d27c] hover:bg-black disabled:opacity-60"
-      >
-        <LogOut className="size-3.5" aria-hidden /> Sair da visão
-      </button>
+      <span className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => void toggleActing()}
+          className={cn(
+            "press inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-bold",
+            viewAs.acting ? "border-white/50 text-white hover:bg-white/10" : "border-[#1a1200]/40 text-[#1a1200] hover:bg-black/5",
+          )}
+        >
+          {viewAs.acting ? (
+            <>
+              <Eye className="size-3.5" aria-hidden /> Só olhar
+            </>
+          ) : (
+            <>
+              <Pencil className="size-3.5" aria-hidden /> Agir como
+            </>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={leave}
+          disabled={stop.pending}
+          className="press inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1a1200] px-3 text-[12.5px] font-bold text-[#f3d27c] hover:bg-black disabled:opacity-60"
+        >
+          <LogOut className="size-3.5" aria-hidden /> Sair
+        </button>
+      </span>
     </div>
   );
 }

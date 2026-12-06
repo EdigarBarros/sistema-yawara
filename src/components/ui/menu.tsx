@@ -6,6 +6,7 @@ import * as TB from "@radix-ui/react-tabs";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useGlide } from "@/hooks/use-glide";
+import { ScrollX } from "./scroll-x";
 
 /* ------------------------------ Dropdown ------------------------------ */
 
@@ -95,14 +96,14 @@ export function TabsList({ className, children, ...props }: ComponentProps<typeo
   // O traço dourado desliza até a aba escolhida.
   const [glideRef, glideStyle] = useGlide<HTMLDivElement>([], '[data-state="active"]');
   return (
-    <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <ScrollX className="-mx-4 px-4 sm:mx-0 sm:px-0">
       <TB.List ref={glideRef} className={cn("relative flex min-w-max gap-1 border-b border-line", className)} {...props}>
         <span aria-hidden className="glide" style={glideStyle}>
           <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-gold" />
         </span>
         {children}
       </TB.List>
-    </div>
+    </ScrollX>
   );
 }
 

@@ -28,6 +28,8 @@ import { DemoTag, OwnershipBadge, StatusBadge } from "@/components/shared/badges
 import { describeAudience } from "@/components/shared/audience";
 import { FileTypeIcon } from "@/components/shared/file-type-icon";
 import { AddDocumentDialog } from "@/features/documents/document-form-dialog";
+import { Fab, FilterField, MobileFilters } from "@/components/shared/mobile-filters";
+import { useIsPhone } from "@/hooks/use-media";
 
 type StatusFilter = "active" | "archived" | "all";
 
@@ -59,6 +61,7 @@ export default function DocumentsPage() {
   const [sort, setSort] = useState("recent");
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"list" | "cards">("cards");
+  const phone = useIsPhone();
   const createOpen = params.get("novo") === "1" && access.can("documents.create");
   const go = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -156,6 +159,56 @@ export default function DocumentsPage() {
 
   const counts = (id: string) => base.filter((d) => d.categoryId === id).length;
 
+  // Filtros montados uma vez: no computador ficam numa barra; no celular, na folha de filtros.
+  const statusChips = (
+    <FilterChips
+      ariaLabel="Situação"
+      value={status}
+      onChange={setStatus}
+      options={[
+        { value: "active", label: "Vigentes e em elaboração", count: (data ?? []).filter((d) => d.status !== "archived").length },
+        { value: "archived", label: "Arquivados", count: (data ?? []).filter((d) => d.status === "archived").length },
+        { value: "all", label: "Todos", count: data?.length ?? 0 },
+      ]}
+    />
+  );
+  const viewToggle = (
+    <Segmented
+      ariaLabel="Visualização"
+      value={view}
+      onChange={setView}
+      options={[
+        { value: "cards", label: "Estante", icon: <LayoutGrid /> },
+        { value: "list", label: "Lista", icon: <List /> },
+      ]}
+    />
+  );
+  const categorySelect = (
+    <FilterSelect
+      label="Categoria"
+      value={category}
+      onChange={setCategory}
+      options={[{ value: "", label: "Todas as categorias" }, ...(categories ?? []).map((c) => ({ value: c.id, label: c.name }))]}
+    />
+  );
+  const depSelect = (
+    <FilterSelect label="Departamento" value={dep} onChange={setDep} options={[{ value: "", label: "Todos os departamentos" }, ...dir.departments.map((d) => ({ value: d.id, label: d.name }))]} />
+  );
+  const sortSelect = (
+    <FilterSelect
+      label="Ordenação"
+      value={sort}
+      onChange={setSort}
+      options={[
+        { value: "recent", label: "Mais recentes" },
+        { value: "oldest", label: "Mais antigos" },
+        { value: "name", label: "Nome (A–Z)" },
+      ]}
+    />
+  );
+  const searchBox = <SearchInput value={query} onChange={setQuery} placeholder={folderId ? "Buscar nesta pasta" : category ? "Buscar nesta categoria" : "Buscar documento"} className="w-full sm:w-60" />;
+  const activeFilters = [status !== "active", !!category, !!dep, sort !== "recent"].filter(Boolean).length;
+
   return (
     <>
       <PageHeader
@@ -164,7 +217,7 @@ export default function DocumentsPage() {
         description="Estatuto, atas, relatórios, contratos e materiais da Atlética. Você vê apenas o que foi compartilhado com o seu perfil."
         actions={
           access.can("documents.create") && (
-            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+            <Button variant="primary" className="max-md:hidden" onClick={() => setCreateOpen(true)}>
               <FilePlus2 /> Adicionar documento
             </Button>
           )
@@ -219,48 +272,38 @@ export default function DocumentsPage() {
 
         <section className="min-w-0 rounded-xl border border-line bg-surface">
           <div className="space-y-3 border-b border-line px-4 py-3.5 sm:px-5">
-            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-              <FilterChips
-                ariaLabel="Situação"
-                value={status}
-                onChange={setStatus}
-                options={[
-                  { value: "active", label: "Vigentes e em elaboração", count: (data ?? []).filter((d) => d.status !== "archived").length },
-                  { value: "archived", label: "Arquivados", count: (data ?? []).filter((d) => d.status === "archived").length },
-                  { value: "all", label: "Todos", count: data?.length ?? 0 },
-                ]}
-              />
-              <Segmented
-                ariaLabel="Visualização"
-                value={view}
-                onChange={setView}
-                options={[
-                  { value: "cards", label: "Estante", icon: <LayoutGrid /> },
-                  { value: "list", label: "Lista", icon: <List /> },
-                ]}
-              />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <FilterSelect
-                label="Categoria"
-                value={category}
-                onChange={setCategory}
-                className="lg:hidden"
-                options={[{ value: "", label: "Todas as categorias" }, ...(categories ?? []).map((c) => ({ value: c.id, label: c.name }))]}
-              />
-              <FilterSelect label="Departamento" value={dep} onChange={setDep} options={[{ value: "", label: "Todos os departamentos" }, ...dir.departments.map((d) => ({ value: d.id, label: d.name }))]} />
-              <FilterSelect
-                label="Ordenação"
-                value={sort}
-                onChange={setSort}
-                options={[
-                  { value: "recent", label: "Mais recentes" },
-                  { value: "oldest", label: "Mais antigos" },
-                  { value: "name", label: "Nome (A–Z)" },
-                ]}
-              />
-              <SearchInput value={query} onChange={setQuery} placeholder={folderId ? "Buscar nesta pasta" : category ? "Buscar nesta categoria" : "Buscar documento"} className="w-full sm:w-60" />
-            </div>
+            {phone ? (
+              <MobileFilters
+                search={searchBox}
+                active={activeFilters}
+                onClear={() => {
+                  setStatus("active");
+                  setDep("");
+                  setSort("recent");
+                  if (category) setCategory("");
+                }}
+                resultLabel={rows.length === 1 ? "Ver 1 documento" : `Ver ${rows.length} documentos`}
+              >
+                <FilterField label="Situação">{statusChips}</FilterField>
+                <FilterField label="Categoria">{categorySelect}</FilterField>
+                <FilterField label="Departamento">{depSelect}</FilterField>
+                <FilterField label="Ordenação">{sortSelect}</FilterField>
+                <FilterField label="Visualização">{viewToggle}</FilterField>
+              </MobileFilters>
+            ) : (
+              <>
+                <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                  {statusChips}
+                  {viewToggle}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <div className="lg:hidden">{categorySelect}</div>
+                  {depSelect}
+                  {sortSelect}
+                  {searchBox}
+                </div>
+              </>
+            )}
           </div>
 
           {category && (
@@ -415,6 +458,7 @@ export default function DocumentsPage() {
           )}
         </section>
       </div>
+      {access.can("documents.create") && <Fab icon={<FilePlus2 />} label="Adicionar" onClick={() => setCreateOpen(true)} />}
       <AddDocumentDialog open={createOpen} onOpenChange={setCreateOpen} defaultCategoryId={category || undefined} defaultFolderId={folderId || undefined} />
       {folderDialog?.mode === "create" && category && (
         <FolderNameDialog

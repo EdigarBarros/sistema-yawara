@@ -56,7 +56,7 @@ export function DateChip({ date }: { date: string }) {
   return (
     <span className="grid w-11 place-items-center rounded-lg border border-line bg-surface-2 py-1 leading-none">
       <span className="font-mono text-[15px] font-semibold text-fg">{day}</span>
-      <span className="mt-0.5 text-[10px] font-semibold tracking-wide text-gold-fg uppercase">{month}</span>
+      <span className="mt-0.5 text-[12px] leading-none font-semibold tracking-wide text-gold-fg uppercase">{month}</span>
     </span>
   );
 }

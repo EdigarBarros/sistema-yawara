@@ -638,3 +638,48 @@
   box-shadow: inset 0 0 0 1px var(--line-strong);
   opacity: 1;
 }
+
+/* Celular e tablet: campos de digitação com 16 px. Abaixo disso o Safari do iPhone
+   amplia a tela ao tocar no campo e ela "pula". Só em telas de toque, para não mexer
+   no computador. Sem camada (@layer) de propósito: vence os tamanhos dos utilitários. */
+@media (pointer: coarse), (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* Tela com botão flutuante (Fab): mais espaço no fim, para ele não cobrir o último item. */
+@media (max-width: 767px) {
+  main:has(.fab) {
+    padding-bottom: 10.5rem;
+  }
+}
+
+/* Faixas com rolagem lateral (ScrollX): borda esmaecida do lado que ainda tem itens,
+   encaixe no início de cada item e sem barra de rolagem no toque. */
+.scroll-x {
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  --fade: 36px;
+}
+.scroll-x :where(button, a, [role="tab"]) {
+  scroll-snap-align: start;
+}
+@media (pointer: coarse) {
+  .scroll-x { scrollbar-width: none; }
+  .scroll-x::-webkit-scrollbar { display: none; }
+}
+.scroll-x[data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
+}
+.scroll-x[data-more-left] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade));
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade));
+}
+.scroll-x[data-more-left][data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+}

@@ -7,6 +7,7 @@
  * Cloud Firestore.
  */
 import { buildSeed, DEMO_DB_VERSION, type DemoDB } from "@/data/demo/seed";
+import { assertNotViewOnly } from "../view-as-guard";
 
 const STORAGE_KEY = "central-yawara:demo-db";
 
@@ -61,6 +62,8 @@ export function getDB(): DemoDB {
  * permissão), nada é gravado — como uma transação.
  */
 export function commit<T>(mutate: (db: DemoDB) => T): T {
+  // "Ver como" somente leitura: nada é gravado.
+  assertNotViewOnly();
   const draft = structuredClone(getDB());
   const result = mutate(draft);
   db = draft;

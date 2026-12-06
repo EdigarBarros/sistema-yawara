@@ -13,6 +13,7 @@ import { isDemoMode } from "@/lib/mode";
 import { cn } from "@/lib/utils";
 import { useAgenda } from "@/features/agenda/use-agenda";
 import { AGENDA_KINDS } from "@/features/agenda/agenda";
+import { TextSkeleton } from "@/components/ui/misc";
 
 const WEEKDAY = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
 
@@ -58,7 +59,7 @@ function RaffleCard({ tall }: { tall: boolean }) {
         rifa
       </strong>
       <span className="relative truncate text-[12px] font-semibold">
-        {isError ? "Não foi possível carregar" : featured ? featured.name : campaigns ? "Nenhuma rifa ativa" : "Carregando…"}
+        {isError ? "Não foi possível carregar" : featured ? featured.name : campaigns ? "Nenhuma rifa ativa" : <TextSkeleton className="w-20 opacity-60" />}
       </span>
       {featured && s && <span className="relative text-[12px] font-medium tnum opacity-80">{`${s.sold} de ${s.total} vendidos`}</span>}
       {featured && (
@@ -84,9 +85,9 @@ function NextAgendaCard() {
       <span className="flex items-center justify-between">
         <span className="text-[12px] font-semibold text-[#c9c0ff]">Agenda</span>
         {d ? (
-          <span className="flex size-[30px] flex-col items-center justify-center rounded-[10px] bg-[#9b8cf2] leading-none text-[#120d3a]">
-            <span className="text-[7px] font-bold">{WEEKDAY[d.getUTCDay()]}</span>
-            <span className="text-[13px] font-extrabold">{d.getUTCDate()}</span>
+          <span className="flex size-[38px] flex-col items-center justify-center gap-0.5 rounded-[11px] bg-[#9b8cf2] leading-none text-[#120d3a]">
+            <span className="text-[10px] font-bold">{WEEKDAY[d.getUTCDay()]}</span>
+            <span className="text-[15px] font-extrabold">{d.getUTCDate()}</span>
           </span>
         ) : (
           <CalendarDays className="size-5 text-[#c9c0ff]" aria-hidden />

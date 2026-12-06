@@ -94,7 +94,7 @@ function FlatTicket({ next, compact }: { next: NextEvent; compact?: boolean }) {
             {info.month}
           </span>
           <span className="block font-display text-[40px] leading-none font-extrabold">{info.day}</span>
-          <span className="mt-1 block text-[10px] tracking-wider text-white/55">ENTRADA</span>
+          <span className="mt-1 block text-[12px] tracking-wider text-white/55">ENTRADA</span>
         </span>
       </span>
     </Link>

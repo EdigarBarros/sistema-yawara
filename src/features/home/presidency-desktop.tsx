@@ -136,7 +136,7 @@ function areaFrom<T extends unknown[]>(title: string, queries: { [K in keyof T]:
   return build(...(queries.map((q) => q.data) as T));
 }
 
-function Panorama() {
+export function Panorama() {
   const access = useAccess();
   const has = access.canModule;
   const today = todayDateOnly();
@@ -215,7 +215,7 @@ function Panorama() {
 
 /* ------------------------------ Dinheiro ------------------------------ */
 
-function MoneyChart() {
+export function MoneyChart() {
   const { data, isError } = useFinanceEntries();
   // Últimos 6 meses, inclusive os sem movimento: o gráfico não "pula" meses e dá para comparar.
   const months = useMemo(() => {
@@ -302,7 +302,7 @@ function UpcomingDays() {
                 <Link href={item.href} className="group flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-surface-2">
                   <span className="grid w-12 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 py-1.5 leading-none">
                     <span className="font-mono text-[16px] font-bold">{String(d.getUTCDate()).padStart(2, "0")}</span>
-                    <span className="mt-0.5 text-[10px] font-bold tracking-wide text-gold-fg uppercase">{WEEKDAY[d.getUTCDay()].slice(0, 3)}</span>
+                    <span className="mt-0.5 text-[12px] leading-none font-bold tracking-wide text-gold-fg uppercase">{WEEKDAY[d.getUTCDay()].slice(0, 3)}</span>
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14.5px] font-semibold">{item.title}</span>

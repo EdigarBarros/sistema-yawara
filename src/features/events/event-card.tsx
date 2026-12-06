@@ -33,11 +33,11 @@ function BigDate({ date, color }: { date: string; color: string }) {
   const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(d).replace(".", "");
   return (
     <span className="grid w-[58px] shrink-0 overflow-hidden rounded-xl border border-line bg-surface-2 text-center leading-none transition-transform duration-300 group-hover:-rotate-3">
-      <span className="py-1 text-[10px] font-bold tracking-wider text-[#06102e] uppercase" style={{ background: color }}>
+      <span className="py-1 text-[12px] leading-none font-bold tracking-wider text-[#06102e] uppercase" style={{ background: color }}>
         {month}
       </span>
       <span className="pt-1.5 font-display text-[24px] font-extrabold">{day}</span>
-      <span className="pb-1.5 text-[10px] text-fg-subtle capitalize">{weekday}</span>
+      <span className="pb-1.5 text-[12px] text-fg-subtle capitalize">{weekday}</span>
     </span>
   );
 }

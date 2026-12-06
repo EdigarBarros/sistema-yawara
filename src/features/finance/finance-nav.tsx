@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/shared/page";
+import { ScrollX } from "@/components/ui/scroll-x";
 
 const LINKS = [
   { href: "/financeiro", label: "Visão geral" },
@@ -15,7 +16,8 @@ const LINKS = [
 export function FinanceNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Seções do Financeiro" className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <nav aria-label="Seções do Financeiro" className="mb-6">
+      <ScrollX className="-mx-4 px-4 sm:mx-0 sm:px-0">
       <ul className="flex min-w-max gap-1 border-b border-line">
         {LINKS.map((l) => {
           const active = pathname === l.href;
@@ -35,6 +37,7 @@ export function FinanceNav() {
           );
         })}
       </ul>
+      </ScrollX>
     </nav>
   );
 }

@@ -27,6 +27,11 @@ export interface ViewAs {
   realUid: ID;
   /** Para onde voltar ao sair da visão. */
   returnTo: string;
+  /**
+   * Por padrão a visão é só para olhar: nada é gravado. Com "Agir como", o suporte
+   * passa a poder fazer alterações, que ficam registradas no nome da pessoa.
+   */
+  acting?: boolean;
 }
 
 interface SessionState {

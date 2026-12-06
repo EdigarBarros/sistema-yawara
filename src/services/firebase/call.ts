@@ -11,6 +11,7 @@
  * método (antes de qualquer await).
  */
 import { getViewAs } from "@/stores/session";
+import { assertNotViewOnly } from "../view-as-guard";
 import { getToken } from "firebase/app-check";
 import { httpsCallable } from "firebase/functions";
 import { API_TRANSPORT } from "@/lib/mode";
@@ -143,6 +144,8 @@ function uploadIdsIn(value: unknown, depth = 0): string[] {
 }
 
 export async function callApi<T>(api: ApiName, action: string, payload: unknown = {}, requestId: string = newRequestId()): Promise<T> {
+  const key = `${api}.${action}`;
+  if (!OWN_ACTIONS.has(key) && !READ_ACTIONS.has(key)) assertNotViewOnly();
   const ids = uploadIdsIn(payload);
   if (!ids.length) return callApiRaw<T>(api, action, payload, requestId);
   // Envios em "verifying" terminam junto com a operação que os anexa (uploadChunk não os afeta: ainda estão "uploading").
@@ -158,6 +161,17 @@ export async function callApi<T>(api: ApiName, action: string, payload: unknown 
 
 /** Entrar e sair da visão são pedidos do próprio suporte (sem `actAs`). */
 const OWN_ACTIONS = new Set(["organization.startViewAs", "organization.stopViewAs", "auth.sessionStarted"]);
+/** Chamadas que só leem: continuam valendo no "ver como" somente leitura. */
+const READ_ACTIONS = new Set([
+  "system.viewAsRead",
+  "system.search",
+  "system.readFile",
+  "system.driveStatus",
+  "system.recordExport",
+  "finance.listForEvent",
+  "auth.previewInvitation",
+  "organization.invitationLink",
+]);
 
 /** "Ver como" da conta de suporte: as operações acontecem na identidade da pessoa (o servidor confere). */
 function actAsFor(api: ApiName, action: string) {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   BookOpen,
   CalendarDays,
@@ -26,6 +27,7 @@ import { useDirectory } from "@/hooks/use-data";
 import { useCountUp } from "@/hooks/use-count-up";
 import { formatDate, formatDateTime, formatMoney, formatMoneyCompact } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { drawSentence, isDrawPending } from "@/lib/campaign-state";
 import { Dialog, BigSheetContent } from "@/components/ui/dialog";
 import { DetailList } from "@/components/shared/page";
 import { HistoryTimeline } from "@/components/shared/history";
@@ -36,6 +38,7 @@ import { ShareSheet } from "./share-sheet";
 import { UnpaidSheet, type UnpaidView } from "./unpaid-sheet";
 import { BatchSheet } from "./batch-sheet";
 import { NumberPad, SimpleLegend } from "./number-pad";
+import { ScrollX } from "@/components/ui/scroll-x";
 
 /** Aberturas diretas vindas do "Precisa de você" (?ver=...). */
 export type RaffleMobileView = "pendentes" | "reservados" | "divulgar" | null;
@@ -188,6 +191,7 @@ export function RaffleMobile(props: RaffleMobileProps) {
   const { campaign, sales, slots, summary, canSell, canManage, canClose, initialView, onOpenNumber } = props;
   const dir = useDirectory();
   const active = campaign.status === "active";
+  const drawLate = isDrawPending(campaign);
 
   const [shareOpen, setShareOpen] = useState(initialView === "divulgar");
   const [unpaidView, setUnpaidView] = useState<UnpaidView>(initialView === "reservados" ? "reservados" : "pendentes");
@@ -244,12 +248,21 @@ export function RaffleMobile(props: RaffleMobileProps) {
           </span>
           <span className="font-semibold text-fg">{formatMoney(campaign.unitPrice)} cada</span>
           {campaign.drawDate && (
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="size-4" aria-hidden /> Sorteio {formatDate(campaign.drawDate)}
+            <span className={cn("inline-flex items-center gap-1.5", drawLate && "font-semibold text-warn")}>
+              <CalendarDays className="size-4" aria-hidden /> {drawSentence(campaign)}
             </span>
           )}
         </p>
       </header>
+
+      {drawLate && (
+        <div role="status" className="anim-rise flex gap-3 rounded-2xl border border-warn/40 bg-warn/10 p-4 text-[14px]">
+          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />
+          <p>
+            <b>Sorteio pendente.</b> A data do sorteio ({formatDate(campaign.drawDate)}) já passou e a rifa continua aberta. Faça o sorteio e encerre a rifa em “Mais opções”.
+          </p>
+        </div>
+      )}
 
       {!active && (
         <div className="anim-rise flex gap-3 rounded-2xl border border-warn/40 bg-warn/10 p-4 text-[14px]">
@@ -298,7 +311,7 @@ export function RaffleMobile(props: RaffleMobileProps) {
           </h2>
           <span className="text-[13px] text-fg-muted">{canSell && active ? "Toque num livre para vender" : "Toque para ver detalhes"}</span>
         </div>
-        <div role="tablist" aria-label="Mostrar números" className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <ScrollX role="tablist" aria-label="Mostrar números" className="-mx-4 mb-4 flex gap-1.5 px-4 pb-1">
           {GRID_FILTERS.map((f) => (
             <button
               key={f.value}
@@ -314,7 +327,7 @@ export function RaffleMobile(props: RaffleMobileProps) {
               {f.label} <span className="tnum opacity-75">{counts[f.value]}</span>
             </button>
           ))}
-        </div>
+        </ScrollX>
         {visibleSlots.length === 0 ? (
           <p className="rounded-2xl border border-line bg-sunken p-5 text-center text-[15px] text-fg-muted">Nenhum número aqui.</p>
         ) : (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { Building2, CalendarDays, Camera, Layers, Loader2, Pencil, ShieldCheck, Trash2, UserCheck, UserX } from "lucide-react";
+import { Building2, CalendarDays, Camera, Layers, Loader2, MoreHorizontal, Pencil, ShieldCheck, Trash2, UserCheck, UserX } from "lucide-react";
 import type { Member, Permission, PermissionAction, Role } from "@/types";
 import { services } from "@/services";
 import { useAccess } from "@/hooks/use-access";
@@ -20,6 +20,7 @@ import { MemberAvatar } from "@/components/shared/member-avatar";
 import { confirmAction } from "@/components/shared/confirm";
 import { Badge } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menu";
 import { memberEditRules } from "./org-rules";
 import { ViewAsButton } from "./view-as";
 
@@ -177,6 +178,33 @@ export function MemberActions({ member, onEdit, onDeleted }: { member: Member; o
   const remove = useAction(() => services.organization.deleteMember(member.id), { success: `Perfil de ${member.name} excluído`, onSuccess: onDeleted });
 
   if (!canEdit) return rules?.reason ? <p className="text-[12.5px] text-fg-subtle">{rules.reason}</p> : null;
+
+  const toggleAccess = async () => {
+    const ok = await confirmAction(
+      active
+        ? {
+            title: `Remover o acesso de ${member.name}?`,
+            description: "A pessoa sai na hora e não consegue mais entrar. O perfil e o histórico continuam; dá para devolver o acesso depois.",
+            confirmLabel: "Remover acesso",
+            tone: "danger",
+          }
+        : { title: `Devolver o acesso de ${member.name}?`, description: "A pessoa volta a entrar com o mesmo cargo.", confirmLabel: "Devolver acesso" },
+    );
+    if (ok) setStatus.runSafe(active ? "inactive" : "active");
+  };
+  const deleteProfile = async () => {
+    const ok = await confirmAction({
+      title: `Excluir o perfil de ${member.name}?`,
+      description: "A conta de acesso e o cadastro são apagados e não dá para desfazer. O que a pessoa registrou continua na Central, com o autor como \"Integrante removido\".",
+      confirmLabel: "Excluir perfil",
+      tone: "danger",
+      typeToConfirm: "EXCLUIR",
+    });
+    if (ok) remove.runSafe();
+  };
+
+  // Ações do dia a dia à vista; as que tiram alguém da Central ficam no menu "⋯",
+  // longe do dedo, e excluir pede a palavra digitada.
   return (
     <div className="flex w-full flex-wrap gap-2">
       <ViewAsButton member={member} />
@@ -184,43 +212,31 @@ export function MemberActions({ member, onEdit, onDeleted }: { member: Member; o
         <Pencil /> Editar
       </Button>
       {!self && (
-        <Button
-          variant="secondary"
-          loading={setStatus.pending}
-          onClick={async () => {
-            const ok = await confirmAction(
-              active
-                ? {
-                    title: `Remover o acesso de ${member.name}?`,
-                    description: "A pessoa sai na hora e não consegue mais entrar. O perfil e o histórico continuam; dá para devolver o acesso depois.",
-                    confirmLabel: "Remover acesso",
-                    tone: "danger",
-                  }
-                : { title: `Devolver o acesso de ${member.name}?`, description: "A pessoa volta a entrar com o mesmo cargo.", confirmLabel: "Devolver acesso" },
-            );
-            if (ok) setStatus.runSafe(active ? "inactive" : "active");
-          }}
-        >
-          {active ? <UserX /> : <UserCheck />} {active ? "Remover acesso" : "Devolver acesso"}
-        </Button>
-      )}
-      {canDelete && (
-        <Button
-          variant="danger"
-          loading={remove.pending}
-          className="sm:ml-auto"
-          onClick={async () => {
-            const ok = await confirmAction({
-              title: `Excluir o perfil de ${member.name}?`,
-              description: "A conta de acesso e o cadastro são apagados e não dá para desfazer. O que a pessoa registrou continua na Central, com o autor como \"Integrante removido\".",
-              confirmLabel: "Excluir perfil",
-              tone: "danger",
-            });
-            if (ok) remove.runSafe();
-          }}
-        >
-          <Trash2 /> Excluir perfil
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="secondary" size="icon" className="ml-auto" aria-label={`Mais ações para ${member.name}`} loading={setStatus.pending || remove.pending}>
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-[260px]">
+            <DropdownMenuItem
+              tone={active ? "danger" : undefined}
+              icon={active ? <UserX /> : <UserCheck />}
+              hint={active ? "A pessoa não consegue mais entrar; dá para devolver depois" : "Volta a entrar com o mesmo cargo"}
+              onSelect={() => void toggleAccess()}
+            >
+              {active ? "Remover acesso…" : "Devolver acesso…"}
+            </DropdownMenuItem>
+            {canDelete && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem tone="danger" icon={<Trash2 />} hint="Apaga a conta e o cadastro; não dá para desfazer" onSelect={() => void deleteProfile()}>
+                  Excluir perfil…
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </div>
   );

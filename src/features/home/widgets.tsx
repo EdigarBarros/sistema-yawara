@@ -34,6 +34,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { isDemoMode } from "@/lib/mode";
 import { errorMessage } from "@/lib/notify";
+import { TextSkeleton } from "@/components/ui/misc";
 
 function PanelSkeleton({ rows = 4 }: { rows?: number }) {
   return (
@@ -110,7 +111,7 @@ export function CampaignStats() {
       <Stat
         label="Recebido em rifas ativas"
         value={sales && !failed ? formatMoneyCompact(totals.received) : "—"}
-        footer={failed ? <StatError error={failed.error} onRetry={failed.retry} /> : <span>{sales ? `${formatMoneyCompact(totals.receivable)} a receber` : "Carregando…"}</span>}
+        footer={failed ? <StatError error={failed.error} onRetry={failed.retry} /> : <span>{sales ? `${formatMoneyCompact(totals.receivable)} a receber` : <TextSkeleton />}</span>}
       />
     </>
   );
@@ -121,7 +122,7 @@ export function EventStats() {
   const today = todayDateOnly();
   const upcoming = (data ?? []).filter((e) => e.date >= today && e.status !== "cancelled" && e.status !== "done");
   if (isError) return <Stat label="Próximos eventos" value="—" footer={<StatError error={error} onRetry={() => void refetch()} />} />;
-  return <Stat label="Próximos eventos" value={data ? upcoming.length : "—"} footer={<span>{!data ? "Carregando…" : upcoming[0] ? `Próximo: ${formatDayMonth(upcoming.sort((a, b) => a.date.localeCompare(b.date))[0].date)}` : "Nenhum agendado"}</span>} />;
+  return <Stat label="Próximos eventos" value={data ? upcoming.length : "—"} footer={<span>{!data ? <TextSkeleton /> : upcoming[0] ? `Próximo: ${formatDayMonth(upcoming.sort((a, b) => a.date.localeCompare(b.date))[0].date)}` : "Nenhum agendado"}</span>} />;
 }
 
 export function MeetingStats({ kinds = ["pending", "draft"] }: { kinds?: ("pending" | "draft" | "upcoming")[] }) {

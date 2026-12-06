@@ -76,8 +76,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="atmos flex min-h-dvh">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        <ViewAsBanner />
-        <Topbar />
+        {/* Faixa do "ver como" e topo grudados juntos: a faixa nunca cobre o topo. */}
+        <div className="sticky top-0 z-30">
+          <ViewAsBanner />
+          <Topbar />
+        </div>
         <main id="conteudo" className="mx-auto w-full max-w-[1320px] flex-1 overflow-x-clip px-4 pt-5 pb-28 sm:px-6 lg:px-9 lg:pt-8 lg:pb-16">
           <PageTransition>
             <Suspense fallback={<PageSkeleton />}>{children}</Suspense>

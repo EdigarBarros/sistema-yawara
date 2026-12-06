@@ -23,6 +23,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
 import { PageHeader, Panel, SectionTitle } from "@/components/shared/page";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { FilterChips, FilterSelect, SearchInput, Toolbar } from "@/components/shared/filters";
+import { Fab, FilterField, MobileFilters } from "@/components/shared/mobile-filters";
+import { useIsPhone } from "@/hooks/use-media";
 import { DemoNotice, EmptyState, ErrorState, InlineLoader, RestrictedState } from "@/components/shared/states";
 import { confirmAction } from "@/components/shared/confirm";
 import { DepartmentDialog, MemberDialog, Notice, RoleDialog } from "@/features/organization/org-dialogs";
@@ -78,6 +80,7 @@ function MembersTab({ onOpenMember }: { onOpenMember: (id: string) => void }) {
   const [dialog, setDialog] = useState<{ member?: Member } | null>(null);
   const [inviting, setInviting] = useState(false);
   const [view, setView] = useState<"cards" | "list">("cards");
+  const phone = useIsPhone();
 
   /** Ambiente real: não oferece a edição de quem tem um cargo acima do seu (o servidor recusaria). */
   const editLock = (m: Member) => {
@@ -150,46 +153,77 @@ function MembersTab({ onOpenMember }: { onOpenMember: (id: string) => void }) {
     },
   ];
 
+  const canAdd = access.can("organization.create");
+  const statusChips = (
+    <FilterChips
+      ariaLabel="Situação"
+      value={status}
+      onChange={setStatus}
+      options={[
+        { value: "active", label: "Ativos", count: dir.members.filter((m) => m.status === "active").length },
+        { value: "inactive", label: isFirebaseMode ? "Desativados" : "Inativos", count: dir.members.filter((m) => m.status === "inactive").length },
+        { value: "all", label: "Todos", count: dir.members.length },
+      ]}
+    />
+  );
+  const depSelect = (
+    <FilterSelect label="Departamento" value={dep} onChange={setDep} options={[{ value: "", label: "Todos os departamentos" }, ...dir.departments.map((d) => ({ value: d.id, label: d.name }))]} />
+  );
+  const searchBox = <SearchInput value={query} onChange={setQuery} placeholder="Buscar nome ou cargo" className="w-full sm:w-52" />;
+  const viewToggle = (
+    <Segmented
+      ariaLabel="Visualização"
+      value={view}
+      onChange={setView}
+      options={[
+        { value: "cards", label: "Cartões", icon: <LayoutGrid /> },
+        { value: "list", label: "Lista", icon: <List /> },
+      ]}
+    />
+  );
+
   return (
     <section className="rounded-xl border border-line bg-surface">
-      {/* Uma linha: filtros à esquerda; visualização e botão principal à direita. */}
-      <Toolbar className="lg:flex-wrap xl:flex-nowrap">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <FilterChips
-            ariaLabel="Situação"
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: "active", label: "Ativos", count: dir.members.filter((m) => m.status === "active").length },
-              { value: "inactive", label: isFirebaseMode ? "Desativados" : "Inativos", count: dir.members.filter((m) => m.status === "inactive").length },
-              { value: "all", label: "Todos", count: dir.members.length },
-            ]}
-          />
-          <FilterSelect label="Departamento" value={dep} onChange={setDep} options={[{ value: "", label: "Todos os departamentos" }, ...dir.departments.map((d) => ({ value: d.id, label: d.name }))]} />
-          <SearchInput value={query} onChange={setQuery} placeholder="Buscar nome ou cargo" className="w-full sm:w-52" />
+      {phone ? (
+        <div className="border-b border-line p-3">
+          <MobileFilters
+            search={searchBox}
+            active={[status !== "active", !!dep, view !== "cards"].filter(Boolean).length}
+            onClear={() => {
+              setStatus("active");
+              setDep("");
+              setView("cards");
+            }}
+            resultLabel={rows.length === 1 ? "Ver 1 integrante" : `Ver ${rows.length} integrantes`}
+          >
+            <FilterField label="Situação">{statusChips}</FilterField>
+            <FilterField label="Departamento">{depSelect}</FilterField>
+            <FilterField label="Visualização">{viewToggle}</FilterField>
+          </MobileFilters>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:ml-auto">
-          <Segmented
-            ariaLabel="Visualização"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "cards", label: "Cartões", icon: <LayoutGrid /> },
-              { value: "list", label: "Lista", icon: <List /> },
-            ]}
-          />
-          {access.can("organization.create") &&
-            (isFirebaseMode ? (
-              <Button variant="primary" onClick={() => setInviting(true)}>
-                <MailPlus /> Convidar integrante
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={() => setDialog({})}>
-                <UserPlus /> Adicionar
-              </Button>
-            ))}
-        </div>
-      </Toolbar>
+      ) : (
+        /* Uma linha: filtros à esquerda; visualização e botão principal à direita. */
+        <Toolbar className="lg:flex-wrap xl:flex-nowrap">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {statusChips}
+            {depSelect}
+            {searchBox}
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 lg:ml-auto">
+            {viewToggle}
+            {canAdd &&
+              (isFirebaseMode ? (
+                <Button variant="primary" onClick={() => setInviting(true)}>
+                  <MailPlus /> Convidar integrante
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={() => setDialog({})}>
+                  <UserPlus /> Adicionar
+                </Button>
+              ))}
+          </div>
+        </Toolbar>
+      )}
       {view === "cards" ? (
         dir.loading ? (
           <InlineLoader />
@@ -233,6 +267,7 @@ function MembersTab({ onOpenMember }: { onOpenMember: (id: string) => void }) {
       )}
       {dialog && <MemberDialog open onOpenChange={(o) => !o && setDialog(null)} member={dialog.member} />}
       {isFirebaseMode && <InviteDialog open={inviting} onOpenChange={setInviting} />}
+      {phone && canAdd && (isFirebaseMode ? <Fab icon={<MailPlus />} label="Convidar" onClick={() => setInviting(true)} /> : <Fab icon={<UserPlus />} label="Adicionar" onClick={() => setDialog({})} />)}
     </section>
   );
 }
