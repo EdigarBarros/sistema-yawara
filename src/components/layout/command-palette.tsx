@@ -3,9 +3,32 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as RD from "@radix-ui/react-dialog";
-import { AlertTriangle, CalendarDays, ClipboardList, CornerDownLeft, FolderOpen, GraduationCap, Loader2, Megaphone, RotateCcw, Search, Ticket, Trophy, Wallet } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  CalendarDays,
+  CalendarPlus,
+  ClipboardList,
+  CornerDownLeft,
+  FilePlus2,
+  FolderOpen,
+  GraduationCap,
+  History,
+  Loader2,
+  Megaphone,
+  Plus,
+  ReceiptText,
+  RotateCcw,
+  Search,
+  Ticket,
+  Trophy,
+  Wallet,
+} from "lucide-react";
 import type { SearchResult, SearchResultKind } from "@/types";
 import { useSearch } from "@/hooks/use-data";
+import { useAccess } from "@/hooks/use-access";
+import { useSession } from "@/stores/session";
 import { useUI } from "@/stores/ui";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "@/lib/notify";
@@ -25,6 +48,43 @@ const ORDER: SearchResultKind[] = ["campaign", "event", "document", "meeting", "
 /** Espera entre a digitação e a busca (evita uma consulta ao servidor por tecla). */
 const DEBOUNCE_MS = 250;
 
+/** Atalhos mostrados com a busca vazia (só os que o perfil pode usar). */
+const QUICK_ACTIONS: { title: string; href: string; icon: React.ReactNode; permission: string }[] = [
+  { title: "Nova rifa", href: "/campanhas/nova", icon: <Plus />, permission: "campaigns.create" },
+  { title: "Registrar venda", href: "/campanhas", icon: <ReceiptText />, permission: "campaigns.register" },
+  { title: "Novo evento", href: "/eventos?novo=1", icon: <CalendarPlus />, permission: "events.create" },
+  { title: "Enviar documento", href: "/documentos?novo=1", icon: <FilePlus2 />, permission: "documents.create" },
+  { title: "Registrar reunião", href: "/secretaria/registrar", icon: <ClipboardList />, permission: "meetings.create" },
+  { title: "Nova receita", href: "/financeiro/lancamentos?novo=income", icon: <ArrowDownCircle />, permission: "finance.register" },
+  { title: "Nova despesa", href: "/financeiro/lancamentos?novo=expense", icon: <ArrowUpCircle />, permission: "finance.register" },
+];
+const RECENT_KEY = "central-yawara:recent-search";
+const RECENT_MAX = 5;
+
+type Recent = Pick<SearchResult, "kind" | "id" | "title" | "subtitle" | "href">;
+
+function readRecents(userId: string): Recent[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "{}") as Record<string, Recent[]>;
+    return Array.isArray(all[userId]) ? all[userId] : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecent(userId: string, r: Recent) {
+  try {
+    const all = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "{}") as Record<string, Recent[]>;
+    const list = [r, ...(all[userId] ?? []).filter((x) => !(x.kind === r.kind && x.id === r.id))].slice(0, RECENT_MAX);
+    localStorage.setItem(RECENT_KEY, JSON.stringify({ ...all, [userId]: list }));
+  } catch {
+    /* navegador sem armazenamento: só não guarda os recentes */
+  }
+}
+
+/** Item navegável da lista (resultado, recente ou atalho). */
+type Row = { key: string; title: string; subtitle?: string; href: string; icon: React.ReactNode; recent?: Recent };
+
 /** Busca global (Ctrl K) nos dados que o perfil em uso pode ver. */
 export function CommandPalette() {
   const router = useRouter();
@@ -35,6 +95,11 @@ export function CommandPalette() {
   const [debounced, setDebounced] = useState("");
   const { data, isFetching, isError, error, refetch } = useSearch(debounced);
   const listRef = useRef<HTMLDivElement>(null);
+  const access = useAccess();
+  const userId = useSession((s) => s.userId) ?? "anon";
+  // Relido a cada abertura (a lista é guardada no navegador).
+  const recents = useMemo(() => (open ? readRecents(userId) : []), [open, userId]);
+  const empty = query.trim().length < 2;
   const typing = debounced !== query;
   const busy = isFetching || (typing && query.trim().length >= 2);
 
@@ -56,16 +121,25 @@ export function CommandPalette() {
 
   const results = useMemo(() => (query.trim().length >= 2 && !isError ? (data ?? []) : []), [data, query, isError]);
   const grouped = useMemo(() => {
-    const flat: SearchResult[] = [];
-    const groups = ORDER.map((kind) => {
-      const items = results.filter((r) => r.kind === kind);
-      flat.push(...items);
-      return { kind, items };
-    }).filter((g) => g.items.length > 0);
-    return { groups, flat };
-  }, [results]);
+    const flat: Row[] = [];
+    const toRow = (r: Recent): Row => ({ key: `${r.kind}-${r.id}`, title: r.title, subtitle: r.subtitle, href: r.href, icon: GROUPS[r.kind]?.icon, recent: r });
+    const groups: { key: string; label: string; items: Row[] }[] = empty
+      ? [
+          { key: "recent", label: "Abertos recentemente", items: recents.map(toRow) },
+          {
+            key: "actions",
+            label: "Ações rápidas",
+            items: QUICK_ACTIONS.filter((a) => access.can(a.permission as Parameters<typeof access.can>[0])).map((a) => ({ key: a.href, title: a.title, href: a.href, icon: a.icon })),
+          },
+        ]
+      : ORDER.map((kind) => ({ key: kind, label: GROUPS[kind].label, items: results.filter((r) => r.kind === kind).map(toRow) }));
+    const visible = groups.filter((g) => g.items.length > 0);
+    for (const g of visible) flat.push(...g.items);
+    return { groups: visible, flat };
+  }, [results, empty, recents, access]);
 
-  const go = (r: SearchResult) => {
+  const go = (r: Row) => {
+    if (r.recent) saveRecent(userId, r.recent);
     setOpen(false);
     setQuery("");
     router.push(r.href);
@@ -118,9 +192,9 @@ export function CommandPalette() {
             <Kbd>Esc</Kbd>
           </div>
           <div ref={listRef} className="max-h-[60vh] overflow-y-auto p-2" role="listbox">
-            {query.trim().length < 2 && (
-              <p className="px-3 py-6 text-center text-[13px] text-fg-muted">
-                Digite pelo menos 2 letras. A busca considera apenas o que o seu perfil pode ver.
+            {empty && (
+              <p className="flex items-center gap-2 px-3 pt-2 pb-1 text-[12px] text-fg-subtle">
+                <History className="size-3.5" aria-hidden /> Digite pelo menos 2 letras para buscar. A busca considera apenas o que o seu perfil pode ver.
               </p>
             )}
             {query.trim().length >= 2 && !busy && isError && (
@@ -142,14 +216,14 @@ export function CommandPalette() {
               <p className="px-3 py-6 text-center text-[13px] text-fg-muted">Nenhum resultado para “{query}”.</p>
             )}
             {grouped.groups.map((g) => (
-              <div key={g.kind} className="mb-1">
-                <div className="eyebrow px-3 pt-3 pb-1.5">{GROUPS[g.kind].label}</div>
+              <div key={g.key} className="mb-1">
+                <div className="eyebrow px-3 pt-3 pb-1.5">{g.label}</div>
                 {g.items.map((r) => {
                   const index = grouped.flat.indexOf(r);
                   const isActive = index === active;
                   return (
                     <button
-                      key={`${r.kind}-${r.id}`}
+                      key={r.key}
                       type="button"
                       role="option"
                       aria-selected={isActive}
@@ -159,11 +233,11 @@ export function CommandPalette() {
                       className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left", isActive ? "bg-surface-2" : "")}
                     >
                       <span className="grid size-8 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-fg-muted [&_svg]:size-4">
-                        {GROUPS[r.kind].icon}
+                        {r.icon}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-medium">{r.title}</span>
-                        <span className="block truncate text-[12px] text-fg-subtle">{r.subtitle}</span>
+                        {r.subtitle && <span className="block truncate text-[12px] text-fg-subtle">{r.subtitle}</span>}
                       </span>
                       {isActive && <CornerDownLeft className="size-4 text-fg-subtle" aria-hidden />}
                     </button>
