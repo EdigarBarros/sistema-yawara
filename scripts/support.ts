@@ -70,7 +70,7 @@ async function main() {
   const roleRef = db.doc(`roles/${SUPPORT_ROLE_ID}`);
   const roleExists = (await roleRef.get()).exists;
 
-  console.log(`- Cargo "Suporte do sistema": ${roleExists ? "já existe (mantido)" : "será criado"}`);
+  console.log(`- Cargo "Suporte do sistema": ${roleExists ? "já existe (será atualizado: permissões completas, ativo)" : "será criado"}`);
   console.log(`- ${name} <${email}>: ${memberSnap.get("roleId") === SUPPORT_ROLE_ID ? "já está no suporte" : `sai de "${memberSnap.get("roleId")}" e vai para o suporte`}`);
   if (removeUser) console.log(`- ${removeName} <${removeEmail}>: conta de acesso e cadastro serão APAGADOS`);
 
@@ -104,8 +104,10 @@ async function main() {
   await db.runTransaction(async (tx) => {
     const roleSnap = await tx.get(roleRef);
     const accessSnap = await tx.get(db.doc(`userAccess/${user.uid}`));
-    const current = roleSnap.exists ? ({ id: SUPPORT_ROLE_ID, ...roleSnap.data() } as Role) : role;
+    const current = roleSnap.exists ? ({ ...(roleSnap.data() as Role), ...def, id: SUPPORT_ROLE_ID, departmentId: roleSnap.get("departmentId") ?? def.departmentId } as Role) : role;
     if (!roleSnap.exists) tx.create(roleRef, { ...def, createdAt: now, updatedAt: now, createdBy: user.uid, updatedBy: user.uid });
+    // Cargo já existente: devolve as permissões completas, o nível e a situação ativa.
+    else tx.update(roleRef, { permissions: def.permissions, level: def.level, isBoard: def.isBoard, active: true, updatedAt: now, updatedBy: user.uid });
     const member: Member = {
       id: user.uid,
       name,

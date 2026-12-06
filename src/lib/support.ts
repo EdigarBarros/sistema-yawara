@@ -21,6 +21,20 @@ export function isSupportRole(roleId: ID | null | undefined) {
   return roleId === SUPPORT_ROLE_ID;
 }
 
+/**
+ * O cargo de suporte vale sempre como ativo, de presidência e com TODAS as
+ * permissões, mesmo que o documento guardado no banco esteja incompleto,
+ * inativo ou desatualizado (ex.: criado antes de novas permissões). Sem isso,
+ * a conta do suporte perde a capacidade de atribuir cargos e a lista de cargos
+ * disponíveis fica vazia. Outros cargos passam sem alteração.
+ */
+export function normalizeSupportRole<T extends Pick<Role, "id" | "permissions" | "active" | "level" | "isBoard">>(role: T): T;
+export function normalizeSupportRole<T extends Pick<Role, "id" | "permissions" | "active" | "level" | "isBoard">>(role: T | undefined): T | undefined;
+export function normalizeSupportRole<T extends Pick<Role, "id" | "permissions" | "active" | "level" | "isBoard">>(role: T | undefined) {
+  if (!role || !isSupportRole(role.id)) return role;
+  return { ...role, active: true, level: "presidency", isBoard: true, permissions: [...new Set([...role.permissions, ...allPermissions()])].sort() };
+}
+
 /** Definição do cargo (sem datas), usada pelo script que o cria. */
 export function supportRoleDefinition(): Omit<Role, "id" | "createdAt" | "updatedAt"> {
   return {
