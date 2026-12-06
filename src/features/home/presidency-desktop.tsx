@@ -233,7 +233,7 @@ function MoneyChart() {
       <SectionTitle
         id="dinheiro"
         action={
-          <Link href="/financeiro" className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-gold-fg hover:underline">
+          <Link href="/financeiro" className="-mx-1.5 -my-2.5 inline-flex items-center gap-1 px-1.5 py-2.5 text-[13.5px] font-semibold text-gold-fg hover:underline">
             Abrir financeiro <ArrowRight className="size-4" aria-hidden />
           </Link>
         }
@@ -275,7 +275,7 @@ function UpcomingDays() {
       <SectionTitle
         id="proximos-dias"
         action={
-          <Link href="/agenda" className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-gold-fg hover:underline">
+          <Link href="/agenda" className="-mx-1.5 -my-2.5 inline-flex items-center gap-1 px-1.5 py-2.5 text-[13.5px] font-semibold text-gold-fg hover:underline">
             Agenda <ArrowRight className="size-4" aria-hidden />
           </Link>
         }

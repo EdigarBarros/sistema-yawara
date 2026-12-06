@@ -328,7 +328,7 @@ export function PendingSection({ limit = PENDING_LIMIT, className }: { limit?: n
           )}
         </h2>
         {items.length > limit && (
-          <Link href="/avisos" className="inline-flex shrink-0 items-center gap-1 text-[13.5px] font-semibold text-gold-fg">
+          <Link href="/avisos" className="-my-2.5 inline-flex shrink-0 items-center gap-1 py-2.5 text-[13.5px] font-semibold text-gold-fg">
             Ver todos <ArrowRight className="size-4" aria-hidden />
           </Link>
         )}
