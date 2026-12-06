@@ -80,6 +80,14 @@ npm run build                # build de produção (modo definido no .env)
 
 Os testes automatizados usam apenas dados fictícios gerados no próprio teste.
 
+> **Atrás de um proxy** (rede corporativa, ambientes de nuvem com `HTTPS_PROXY` definido): o emulador do Storage consulta o emulador do Firestore pela própria máquina, mas a CLI do Firebase manda essa consulta pelo proxy mesmo com `NO_PROXY` configurado. A consulta volta vazia e as regras negam o acesso, então os testes de leitura e envio de `tests/rules/storage.test.ts` falham sem haver erro nas regras (no log do emulador aparece `storage.rules line [26] ... Null value error`). Rode os testes de regras sem as variáveis de proxy:
+>
+> ```bash
+> env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy npm run test:rules
+> ```
+>
+> Na primeira execução os emuladores precisam ser baixados: se o download só funcionar pelo proxy, rode antes `npm run test:rules` uma vez com o proxy ligado.
+
 ---
 
 ## Módulos
