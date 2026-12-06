@@ -22,6 +22,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { MemberSelect } from "@/components/shared/pickers";
 import { AudiencePicker, AudienceSummary } from "@/components/shared/audience";
 import { FormAlert } from "@/components/shared/form-alert";
+import { UnsavedNote } from "@/components/shared/unsaved";
 
 /** Quem pode ver um conteúdo — ex.: compartilhar uma arte aprovada com o departamento de Eventos. */
 export const CONTENT_SCOPES: AudienceScope[] = ["all", "department", "board", "roles", "people"];
@@ -147,10 +148,11 @@ function ContentFormBody({ onOpenChange, item, onSaved }: Props) {
       description={item ? item.code : "Nenhuma publicação é feita automaticamente nas redes."}
       footer={
         <>
+          {!!item && <UnsavedNote dirty={formState.isDirty} />}
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button variant="primary" onClick={onSubmit} loading={save.pending}>
+          <Button variant="primary" disabled={!!item && !formState.isDirty} onClick={onSubmit} loading={save.pending}>
             {item ? "Salvar alterações" : "Criar conteúdo"}
           </Button>
         </>
