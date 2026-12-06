@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { AlertTriangle } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Field, Textarea } from "@/components/ui/form";
+import { Field, Input, Textarea } from "@/components/ui/form";
 
 interface ConfirmOptions {
   title: string;
@@ -16,6 +16,8 @@ interface ConfirmOptions {
   tone?: "default" | "danger";
   /** Quando presente, exige que a pessoa escreva um motivo. */
   reason?: { label: string; placeholder?: string };
+  /** Ações sem volta: só libera o botão depois que a pessoa digita esta palavra. */
+  typeToConfirm?: string;
 }
 
 interface ConfirmState {
@@ -56,7 +58,12 @@ export function ConfirmHost() {
     close(value);
   };
 
+  const typed = !request?.typeToConfirm || reason.trim().toLowerCase() === request.typeToConfirm.toLowerCase();
   const submit = () => {
+    if (request?.typeToConfirm) {
+      if (typed) finish(true);
+      return;
+    }
     if (request?.reason) {
       if (reason.trim().length < 3) {
         setError("Escreva um motivo com pelo menos 3 caracteres.");
@@ -85,13 +92,35 @@ export function ConfirmHost() {
               <Button variant="ghost" onClick={() => finish(false)}>
                 {request.cancelLabel ?? "Voltar"}
               </Button>
-              <Button variant={request.tone === "danger" ? "danger" : "primary"} onClick={submit} autoFocus={!request.reason}>
+              <Button variant={request.tone === "danger" ? "danger" : "primary"} onClick={submit} disabled={!typed} autoFocus={!request.reason && !request.typeToConfirm}>
                 {request.confirmLabel ?? "Confirmar"}
               </Button>
             </>
           }
         >
-          {request.reason ? (
+          {request.typeToConfirm ? (
+            <Field
+              label={
+                <>
+                  Para confirmar, digite <strong className="font-semibold text-fg">{request.typeToConfirm}</strong>
+                </>
+              }
+              required
+            >
+              <Input
+                autoFocus
+                autoComplete="off"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+              />
+            </Field>
+          ) : request.reason ? (
             <Field label={request.reason.label} error={error} required>
               <Textarea
                 autoFocus

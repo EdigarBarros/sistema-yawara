@@ -8,10 +8,9 @@ import {
   type InputHTMLAttributes,
   type ReactElement,
   type ReactNode,
-  type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
-import { AlertCircle, ChevronDown } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGlide } from "@/hooks/use-glide";
 
@@ -47,19 +46,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   return <textarea ref={ref} rows={rows} className={cn(fieldBase, "min-h-20 px-3 py-2.5 leading-relaxed", className)} {...props} />;
 });
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
-  { className, children, ...props },
-  ref,
-) {
-  return (
-    <div className="relative">
-      <select ref={ref} className={cn(fieldBase, "h-10 appearance-none pr-9 pl-3", className)} {...props}>
-        {children}
-      </select>
-      <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-fg-subtle" aria-hidden />
-    </div>
-  );
-});
+/** Seletor com a cara dos menus da Central (mesma API do <select>). */
+export { Select } from "./select-menu";
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
   return <label className={cn("mb-1.5 block text-[13px] font-medium text-fg", className)} {...props} />;

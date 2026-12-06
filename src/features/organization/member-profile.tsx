@@ -70,7 +70,7 @@ export function ProfileHero({ member, role, photoSlot, className }: { member: Me
             <div key={f.label} className="anim-pop flex items-center gap-3 rounded-2xl border border-line bg-surface-2 px-3.5 py-3 sm:flex-col sm:items-start sm:gap-1.5" style={{ animationDelay: `${120 + i * 60}ms` }}>
               <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-gold/12 text-gold-fg [&_svg]:size-4">{f.icon}</span>
               <div className="min-w-0">
-                <dt className="text-[11.5px] text-fg-subtle">{f.label}</dt>
+                <dt className="text-[12px] text-fg-subtle">{f.label}</dt>
                 <dd className="truncate text-[14px] font-semibold">{f.value}</dd>
               </div>
             </div>
@@ -104,7 +104,7 @@ export function AccessCards({ permissions }: { permissions: Permission[] }) {
             </div>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {actions.map((a) => (
-                <span key={a} className="rounded-full border border-line-strong px-2 py-0.5 text-[11.5px] text-fg-muted">
+                <span key={a} className="rounded-full border border-line-strong px-2 py-0.5 text-[12px] text-fg-muted">
                   {ACTION_LABELS[a]}
                 </span>
               ))}

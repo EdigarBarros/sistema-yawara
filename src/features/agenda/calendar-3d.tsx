@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Clock, MapPin } from "lucide-react";
-import { formatLongDate, formatMonth, todayDateOnly } from "@/lib/format";
+import { formatDayMonth, formatLongDate, formatMonth, todayDateOnly } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "@/lib/notify";
 import { ErrorState } from "@/components/shared/states";
@@ -19,15 +19,19 @@ function KindDot({ kind, className }: { kind: AgendaKind; className?: string }) 
 }
 
 /** Lista do dia escolhido, usada ao lado (computador) ou abaixo (celular) do calendário. */
-export function DayAgenda({ date, items, className }: { date: string; items: AgendaItem[]; className?: string }) {
+export function DayAgenda({ date, items, monthItems, className }: { date: string; items: AgendaItem[]; monthItems?: AgendaItem[]; className?: string }) {
+  // Dia vazio num mês com compromissos: mostra os do mês em vez de só "Nada marcado".
+  const others = items.length === 0 && monthItems?.length ? monthItems.slice(0, 4) : null;
   return (
     <div className={cn("flex min-w-0 flex-col gap-3", className)}>
       <p className="font-display text-[19px] leading-tight font-bold first-letter:uppercase">{formatLongDate(date)}</p>
-      {items.length === 0 ? (
+      {items.length === 0 && !others ? (
         <p className="text-[13px] text-fg-muted">Nada marcado para este dia.</p>
       ) : (
+        <>
+        {others && <p className="text-[13px] text-fg-muted">Nada neste dia. No mês:</p>}
         <ul className="flex flex-col gap-2">
-          {items.map((it, i) => (
+          {(others ?? items).map((it, i) => (
             <li key={it.id} className="anim-row" style={{ animationDelay: `${i * 60}ms` }}>
               <Link
                 href={it.href}
@@ -37,6 +41,7 @@ export function DayAgenda({ date, items, className }: { date: string; items: Age
                 <span className="min-w-0 flex-1">
                   <span className="block text-[14px] font-semibold leading-snug">{it.title}</span>
                   <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-fg-muted">
+                    {others && <span className="font-medium text-fg">{formatDayMonth(it.date)}</span>}
                     {it.time && (
                       <span className="inline-flex items-center gap-1">
                         <Clock className="size-3.5" aria-hidden /> {it.time}
@@ -57,6 +62,7 @@ export function DayAgenda({ date, items, className }: { date: string; items: Age
             </li>
           ))}
         </ul>
+        </>
       )}
     </div>
   );
@@ -78,7 +84,10 @@ export function Calendar3D({ className }: { className?: string }) {
   const byDay = useMemo(() => groupByDay(visible), [visible]);
   const cells = monthGrid(cursor.y, cursor.m);
   const monthKey = `${cursor.y}-${cursor.m}`;
-  const monthCount = visible.filter((i) => i.date.startsWith(`${cursor.y}-${String(cursor.m + 1).padStart(2, "0")}`)).length;
+  const monthItems = useMemo(() => visible.filter((i) => i.date.startsWith(`${cursor.y}-${String(cursor.m + 1).padStart(2, "0")}`)), [visible, cursor]);
+  const monthCount = monthItems.length;
+  // Mês com poucos compromissos: dias mais baixos (o calendário não precisa de ~600 px para um item).
+  const sparse = !loading && monthCount <= 3;
 
   // Direção da última troca de mês: o calendário desliza para o lado, nunca sobe ou desce.
   const [dir, setDir] = useState<"next" | "prev">("next");
@@ -144,7 +153,7 @@ export function Calendar3D({ className }: { className?: string }) {
         <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
             <div>
-              <div className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-fg-subtle" aria-hidden>
+              <div className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-[12px] font-semibold text-fg-subtle" aria-hidden>
                 {WEEKDAYS.map((d, i) => (
                   <span key={i}>{d}</span>
                 ))}
@@ -152,7 +161,7 @@ export function Calendar3D({ className }: { className?: string }) {
               {loading ? (
                 <div className="grid grid-cols-7 gap-1.5">
                   {Array.from({ length: 35 }).map((_, i) => (
-                    <Skeleton key={i} className="aspect-square lg:aspect-[1.15]" />
+                    <Skeleton key={i} className="aspect-square lg:aspect-[1.6]" />
                   ))}
                 </div>
               ) : (
@@ -171,7 +180,8 @@ export function Calendar3D({ className }: { className?: string }) {
                         aria-pressed={isSel}
                         aria-label={`${formatLongDate(date)}${list.length ? `, ${list.length} ${list.length === 1 ? "compromisso" : "compromissos"}` : ""}`}
                         className={cn(
-                          "press relative flex aspect-square flex-col items-center justify-start gap-1 rounded-xl border p-1 text-[13px] font-semibold transition-[border-color,background-color,box-shadow] lg:aspect-[1.15] lg:items-start lg:p-2",
+                          "press relative flex aspect-square flex-col items-center justify-start gap-1 rounded-xl border p-1 text-[13px] font-semibold transition-[border-color,background-color,box-shadow] lg:items-start lg:p-2",
+                          sparse ? "lg:aspect-[1.6]" : "lg:aspect-[1.15]",
                           // "Teclas": a borda de baixo mais grossa dá profundidade sem mexer o calendário.
                           isSel
                             ? "border-gold bg-gold/15 shadow-[0_3px_0_0_rgba(178,132,19,0.9),0_10px_24px_-10px_rgba(225,175,55,0.55)]"
@@ -191,7 +201,7 @@ export function Calendar3D({ className }: { className?: string }) {
                         )}
                         <span className="hidden w-full min-w-0 flex-col gap-0.5 lg:flex">
                           {list.slice(0, 2).map((it) => (
-                            <span key={it.id} className="flex min-w-0 items-center gap-1 text-[10.5px] font-medium text-fg-muted">
+                            <span key={it.id} title={it.title} className="flex min-w-0 items-center gap-1 text-[10.5px] font-medium text-fg-muted">
                               <KindDot kind={it.kind} />
                               <span className="truncate">{it.title}</span>
                             </span>
@@ -205,7 +215,7 @@ export function Calendar3D({ className }: { className?: string }) {
               )}
             </div>
           </div>
-          <DayAgenda key={selected} date={selected} items={byDay.get(selected) ?? []} className="lg:border-l lg:border-line lg:pl-5" />
+          <DayAgenda key={selected} date={selected} items={byDay.get(selected) ?? []} monthItems={monthItems} className="lg:border-l lg:border-line lg:pl-5" />
         </div>
       )}
     </section>

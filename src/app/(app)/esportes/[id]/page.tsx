@@ -277,7 +277,7 @@ export default function SportTeamPage() {
               <ul className="grid gap-2 sm:grid-cols-2">
                 {t.trainings.map((s) => (
                   <li key={s.id} className="flex items-center gap-3 rounded-xl border border-line bg-sunken px-3.5 py-3">
-                    <span className="grid w-12 shrink-0 place-items-center rounded-lg py-1.5 text-[11px] font-bold tracking-wide uppercase" style={{ background: `${SPORTS_COLOR}22`, color: SPORTS_COLOR }}>
+                    <span className="grid w-12 shrink-0 place-items-center rounded-lg py-1.5 text-[12px] font-bold tracking-wide uppercase" style={{ background: `${SPORTS_COLOR}22`, color: SPORTS_COLOR }}>
                       {WEEKDAY_LABELS[s.weekday].slice(0, 3)}
                     </span>
                     <div className="min-w-0 flex-1">

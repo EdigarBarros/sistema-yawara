@@ -173,7 +173,7 @@ export function LineupBoard({ team, modality, color, editable }: { team: SportTe
             </div>
           )}
           {show3D && (
-            <p className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/40 px-3 py-1 text-[11.5px] text-white/80 backdrop-blur">
+            <p className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/40 px-3 py-1 text-[12px] text-white/80 backdrop-blur">
               {editable ? "Arraste um jogador para mover · arraste o fundo para girar · role para aproximar" : "Arraste para girar · role para aproximar"}
             </p>
           )}
@@ -245,7 +245,7 @@ export function LineupBoard({ team, modality, color, editable }: { team: SportTe
         <div className="rounded-2xl border border-line bg-surface">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <h3 className="eyebrow">Banco de reservas</h3>
-            <span className="tnum font-mono text-[12px] text-fg-subtle">{bench.length}</span>
+            <span className="count text-fg-subtle">{bench.length}</span>
           </div>
           {bench.length === 0 ? (
             <p className="px-4 py-4 text-[13px] text-fg-muted">{team.athletes.length === 0 ? "O elenco está vazio. Inclua atletas na aba Elenco." : "Todo o elenco está em quadra."}</p>
@@ -264,7 +264,7 @@ export function LineupBoard({ team, modality, color, editable }: { team: SportTe
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13.5px] font-medium">{a.name}</span>
-                      <span className="block text-[11.5px] text-fg-subtle">{a.position || "Sem posição"}</span>
+                      <span className="block text-[12px] text-fg-subtle">{a.position || "Sem posição"}</span>
                     </span>
                     {editable && (!full || selectedOnCourt) && <UserPlus className="size-4 shrink-0 text-fg-subtle" aria-hidden />}
                   </button>

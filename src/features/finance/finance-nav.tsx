@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/shared/page";
 
 const LINKS = [
   { href: "/financeiro", label: "Visão geral" },
@@ -35,5 +36,25 @@ export function FinanceNav() {
         })}
       </ul>
     </nav>
+  );
+}
+
+/**
+ * Cabeçalho único das três abas do Financeiro: título, descrição e abas ficam
+ * sempre no mesmo lugar; só a faixa de baixo (texto da aba + botões) muda.
+ * Assim a barra de abas não "pula" quando se troca de aba.
+ */
+export function FinanceHeader({ hint, actions }: { hint?: React.ReactNode; actions?: React.ReactNode }) {
+  return (
+    <>
+      <PageHeader eyebrow="Controle interno" title="Financeiro" description="Receitas, despesas e pendências da Atlética." />
+      <FinanceNav />
+      {(hint || actions) && (
+        <div className="-mt-2 mb-5 flex min-h-[38px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-2xl text-[13px] text-fg-muted">{hint}</p>
+          {actions && <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">{actions}</div>}
+        </div>
+      )}
+    </>
   );
 }

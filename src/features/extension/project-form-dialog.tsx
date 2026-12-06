@@ -22,6 +22,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { MemberSelect } from "@/components/shared/pickers";
 import { AudiencePicker } from "@/components/shared/audience";
 import { FormAlert } from "@/components/shared/form-alert";
+import { UnsavedNote } from "@/components/shared/unsaved";
 
 const schema = z.object({
   name: requiredText("o nome do projeto", 3),
@@ -126,10 +127,11 @@ function ProjectFormBody({ onOpenChange, project }: Props) {
       description="Palestrantes, programação e presença são adicionados na página do projeto."
       footer={
         <>
+          {!!project && <UnsavedNote dirty={formState.isDirty} />}
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button variant="primary" onClick={onSubmit} loading={save.pending}>
+          <Button variant="primary" disabled={!!project && !formState.isDirty} onClick={onSubmit} loading={save.pending}>
             {project ? "Salvar alterações" : "Criar projeto"}
           </Button>
         </>

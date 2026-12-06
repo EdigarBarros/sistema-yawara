@@ -30,7 +30,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 rounded-full border px-2 text-[11.5px] leading-none font-semibold whitespace-nowrap [&_svg]:size-3",
+        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 rounded-full border px-2 text-[12px] leading-none font-semibold whitespace-nowrap [&_svg]:size-3",
         TONES[tone],
         className,
       )}
@@ -100,7 +100,7 @@ export function Progress({ value, max = 100, className, label }: { value: number
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded border border-line-strong px-1.5 py-px font-mono text-[11px] text-fg-muted">{children}</kbd>;
+  return <kbd className="rounded border border-line-strong px-1.5 py-px font-mono text-[12px] text-fg-muted">{children}</kbd>;
 }
 
 export function Separator({ className }: { className?: string }) {

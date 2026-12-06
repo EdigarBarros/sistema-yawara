@@ -207,7 +207,7 @@ function ActionsList({ actions, userId, limit }: { actions: OpenAction[]; userId
                       <MemberAvatar id={item.action.responsibleId} size={26} />
                     </span>
                   ) : (
-                    <span className="text-[11.5px] text-fg-subtle">sem responsável</span>
+                    <span className="text-[12px] text-fg-subtle">sem responsável</span>
                   )}
                 </div>
               </li>
@@ -272,7 +272,7 @@ function MeetingStage({ next, last, today, compact }: { next: Meeting | null; la
       <div className={cn("pointer-events-none absolute top-3 left-3 max-w-[78%] rounded-2xl bg-black/35 text-white backdrop-blur", compact ? "px-3 py-2" : "top-4 left-4 max-w-[70%] px-4 py-3")}>
         {meeting ? (
           <>
-            <p className="text-[11px] font-semibold tracking-[0.14em] text-white/70 uppercase">
+            <p className="text-[12px] font-semibold tracking-[0.14em] text-white/70 uppercase">
               {next ? `Próxima reunião · ${countdown(today, next.date)}` : "Nenhuma reunião marcada · última"}
             </p>
             <p className={cn("mt-1 truncate font-display leading-tight font-extrabold", compact ? "text-[17px]" : "text-[22px]")}>{meeting.title}</p>
@@ -283,7 +283,7 @@ function MeetingStage({ next, last, today, compact }: { next: Meeting | null; la
           </>
         ) : (
           <>
-            <p className="text-[11px] font-semibold tracking-[0.14em] text-white/70 uppercase">Mesa da reunião</p>
+            <p className="text-[12px] font-semibold tracking-[0.14em] text-white/70 uppercase">Mesa da reunião</p>
             <p className={cn("mt-1 font-display leading-tight font-extrabold", compact ? "text-[17px]" : "text-[22px]")}>Nenhuma reunião marcada</p>
             {register}
           </>
@@ -300,7 +300,7 @@ function MeetingStage({ next, last, today, compact }: { next: Meeting | null; la
       {next && seats.length > 14 && (
         <span className="pointer-events-none absolute top-4 right-4 rounded-full bg-black/40 px-3 py-1 text-[12px] text-white backdrop-blur">+{seats.length - 14} participantes</span>
       )}
-      <p className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/35 px-3 py-1 text-[11.5px] text-white/75 backdrop-blur">
+      <p className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/35 px-3 py-1 text-[12px] text-white/75 backdrop-blur">
         {compact ? "Arraste para girar · toque numa cadeira" : "Passe o mouse numa cadeira para ver quem é · arraste para girar"}
       </p>
     </div>

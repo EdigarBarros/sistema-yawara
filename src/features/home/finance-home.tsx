@@ -223,7 +223,7 @@ export function FinanceDesktopHome() {
           ) : show3D ? (
             <>
               <CoinTowers3D months={towers} onPick={() => router.push("/financeiro/lancamentos")} />
-              <p className="pointer-events-none absolute bottom-3 left-4 rounded-full bg-black/35 px-3 py-1 text-[11.5px] text-white/75 backdrop-blur">
+              <p className="pointer-events-none absolute bottom-3 left-4 rounded-full bg-black/35 px-3 py-1 text-[12px] text-white/75 backdrop-blur">
                 Passe o mouse numa torre para ver o valor · arraste para girar
               </p>
             </>

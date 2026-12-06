@@ -259,7 +259,7 @@ export function StatementImportDialog({ open, onOpenChange, entries }: { open: b
 
               <div className="max-h-[42dvh] overflow-y-auto rounded-lg border border-line">
                 <table className="w-full text-[13px]">
-                  <thead className="sticky top-0 bg-surface text-left text-[11.5px] tracking-wide text-fg-subtle uppercase">
+                  <thead className="sticky top-0 bg-surface text-left text-[12px] tracking-wide text-fg-subtle uppercase">
                     <tr>
                       <th className="w-10 px-3 py-2">
                         <Checkbox
@@ -297,7 +297,7 @@ export function StatementImportDialog({ open, onOpenChange, entries }: { open: b
                           <td className="tnum px-2 py-1.5 font-mono text-[12px] whitespace-nowrap text-fg-muted">{formatDate(r.date)}</td>
                           <td className="max-w-0 px-2 py-1.5">
                             <p className="truncate">{r.name}</p>
-                            <p className="truncate text-[11.5px] text-fg-subtle">
+                            <p className="truncate text-[12px] text-fg-subtle">
                               {r.where}
                               {st === "skipped" && " · já importado"}
                               {st === "done" && " · importado"}

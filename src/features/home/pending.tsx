@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { BellRing, CalendarClock, ClipboardCheck, Hourglass, ListChecks, Lock, Megaphone, Users } from "lucide-react";
+import { BellRing, CalendarClock, ClipboardCheck, Gift, Hourglass, ListChecks, Lock, Megaphone, Users } from "lucide-react";
 import { useAccess } from "@/hooks/use-access";
 import { useAllSales, useCampaigns, useEvents, useMeetings } from "@/hooks/use-data";
 import { todayDateOnly } from "@/lib/format";
@@ -14,6 +14,7 @@ export const PENDING_ICONS: Record<PendingKind, React.ReactNode> = {
   unpaid: <Hourglass />,
   reserved: <Lock />,
   draw: <Megaphone />,
+  "draw-overdue": <Gift />,
   task: <ListChecks />,
   event: <CalendarClock />,
   "meeting-soon": <Users />,

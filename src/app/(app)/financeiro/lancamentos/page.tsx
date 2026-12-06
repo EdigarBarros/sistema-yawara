@@ -12,12 +12,11 @@ import { cn, matchesQuery } from "@/lib/utils";
 import { errorMessage } from "@/lib/notify";
 import { isDemoMode } from "@/lib/mode";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/shared/page";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { FilterChips, FilterSelect, SearchInput, Toolbar } from "@/components/shared/filters";
 import { EmptyState, ErrorState, RestrictedState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/badges";
-import { FinanceNav } from "@/features/finance/finance-nav";
+import { FinanceHeader } from "@/features/finance/finance-nav";
 import { EntryFormDialog } from "@/features/finance/entry-form-dialog";
 import { EntrySheet } from "@/features/finance/entry-sheet";
 import { StatementImportDialog } from "@/features/finance/statement-import-dialog";
@@ -101,10 +100,8 @@ export default function EntriesPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Financeiro"
-        title="Lançamentos"
-        description={
+      <FinanceHeader
+        hint={
           isDemoMode
             ? "Receitas e despesas de demonstração. Clique em um lançamento para consultar, editar ou confirmar."
             : "Receitas e despesas registradas pelo Financeiro. Clique em um lançamento para consultar, editar ou confirmar."
@@ -125,7 +122,6 @@ export default function EntriesPage() {
           )
         }
       />
-      <FinanceNav />
       <section className="rounded-xl border border-line bg-surface">
         <Toolbar>
           <FilterChips

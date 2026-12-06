@@ -12,6 +12,7 @@ import { CampaignAccessConfig } from "./access-config";
 import { RelatedEventField } from "./event-field";
 import { CampaignNotice } from "./notice";
 import { FormAlert } from "@/components/shared/form-alert";
+import { UnsavedNote } from "@/components/shared/unsaved";
 
 /** Edita dados gerais e acesso. Quantidade e valor não mudam depois das vendas. */
 interface CampaignEditDialogProps {
@@ -43,6 +44,8 @@ function CampaignEditBody({ onOpenChange, campaign, initialTab = "dados" }: Camp
   });
   const [access, setAccess] = useState<CampaignAccess>(campaign.access);
   const [error, setError] = useState<string>();
+  const [initial] = useState(() => JSON.stringify({ form, access }));
+  const dirty = JSON.stringify({ form, access }) !== initial;
 
   const save = useAction(
     () =>
@@ -67,11 +70,13 @@ function CampaignEditBody({ onOpenChange, campaign, initialTab = "dados" }: Camp
         description={`${campaign.code} · quantidade e valor não podem ser alterados depois de criada.`}
         footer={
           <>
+            <UnsavedNote dirty={dirty} />
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
             <Button
               variant="primary"
+              disabled={!dirty}
               loading={save.pending}
               onClick={async () => {
                 setError(undefined);

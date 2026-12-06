@@ -235,7 +235,7 @@ export default function MeetingDetailPage() {
                   <MemberAvatar name={dir.memberName(pid)} id={pid} size={28} />
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium">{dir.memberName(pid)}</p>
-                    <p className="truncate text-[11.5px] text-fg-subtle">{dir.roleOf(pid)?.name}</p>
+                    <p className="truncate text-[12px] text-fg-subtle">{dir.roleOf(pid)?.name}</p>
                   </div>
                 </li>
               ))}

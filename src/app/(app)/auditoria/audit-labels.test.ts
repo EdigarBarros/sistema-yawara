@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moduleLabel, resourceLabel } from "./audit-labels";
+import { actionLabel, moduleLabel, resourceLabel } from "./audit-labels";
 
 describe("auditoria: coluna Registro sem identificadores técnicos", () => {
   it("operação recusada (registro novo) aparece como 'Operação'", () => {
@@ -26,5 +26,16 @@ describe("auditoria: coluna Registro sem identificadores técnicos", () => {
   it("tipos conhecidos mantêm o próprio nome", () => {
     expect(resourceLabel({ resourceType: "sale", module: "campaigns" })).toBe("Venda");
     expect(resourceLabel({ resourceType: "settings", module: "settings" })).toBe("Configurações");
+  });
+});
+
+describe("auditoria: coluna Ação em português", () => {
+  it("operações conhecidas têm nome próprio", () => {
+    expect(actionLabel("audit.deleteLogs")).toBe("Registros de auditoria apagados");
+    expect(actionLabel("sports.saveMatch")).toBe("Jogo salvo");
+  });
+
+  it("operação nova sem nome cadastrado não mostra o código em camelCase", () => {
+    expect(actionLabel("campaigns.doSomethingNew")).toBe("Do something new");
   });
 });

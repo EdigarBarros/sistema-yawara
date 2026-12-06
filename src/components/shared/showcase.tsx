@@ -70,7 +70,7 @@ export function ShowcaseGroup({ title, count, children }: { title: string; count
     <section className="space-y-3">
       <h2 className="flex items-center gap-2">
         <span className="eyebrow">{title}</span>
-        {count !== undefined && <span className="tnum rounded-full bg-surface-3 px-2 py-0.5 font-mono text-[11px] text-fg-muted">{count}</span>}
+        {count !== undefined && <span className={cn("count rounded-full px-2 py-0.5", count === 0 ? "bg-surface-2 text-fg-subtle/70" : "bg-surface-3 text-fg-muted")}>{count}</span>}
       </h2>
       {children}
     </section>

@@ -42,6 +42,14 @@ export default function SportsPage() {
     .filter((t) => status === "all" || t.status === status)
     .filter((t) => matchesQuery(query, t.name, t.sport, t.code, t.coach ?? ""))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const EMPTY_TITLE: Record<Filter, string> = {
+    active: "Nenhuma modalidade em atividade",
+    paused: "Nenhuma modalidade pausada",
+    archived: "Nenhuma modalidade arquivada",
+    all: "Nenhuma modalidade cadastrada ainda",
+  };
+  // Lista vazia sem busca: o botão de criar aparece só no centro, não no topo também.
+  const createInCenter = access.can("sports.create") && !query && (status === "active" || status === "all") && !isLoading && !isError && rows.length === 0;
   const nextGames = all
     .filter((t) => t.status !== "archived")
     .flatMap((t) => upcomingMatches(t, today).map((m) => ({ team: t, match: m })))
@@ -55,7 +63,8 @@ export default function SportsPage() {
         title="Esportes"
         description="Modalidades da Atlética: treinos, elenco, jogos e competições."
         actions={
-          access.can("sports.create") && (
+          access.can("sports.create") &&
+          !createInCenter && (
             <Button variant="primary" onClick={() => setCreateOpen(true)}>
               <Plus /> Nova modalidade
             </Button>
@@ -102,10 +111,18 @@ export default function SportsPage() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={<Trophy />}
-            title={all.length === 0 ? "Nenhuma modalidade ainda" : "Nenhuma modalidade encontrada"}
-            description={all.length === 0 ? "Cadastre a primeira modalidade (ex.: Futsal Feminino) para organizar treinos, elenco e jogos." : undefined}
+            title={all.length === 0 ? "Nenhuma modalidade ainda" : query ? "Nenhuma modalidade encontrada" : EMPTY_TITLE[status]}
+            description={
+              all.length === 0
+                ? "Cadastre a primeira modalidade (ex.: Futsal Feminino) para organizar treinos, elenco e jogos."
+                : query
+                  ? "Tente buscar por outro termo."
+                  : status === "all"
+                    ? undefined
+                    : "Troque o filtro acima para ver as outras modalidades."
+            }
             action={
-              access.can("sports.create") && all.length === 0 ? (
+              createInCenter ? (
                 <Button variant="primary" onClick={() => setCreateOpen(true)}>
                   <Plus /> Nova modalidade
                 </Button>

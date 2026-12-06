@@ -206,11 +206,11 @@ export default function CoinTowers3D({ months, onPick }: CoinTowers3DProps) {
           style={{ pointerEvents: "none" }}
         >
           <div className="rounded-xl border border-white/15 bg-[#030f45]/90 px-3 py-2 text-center whitespace-nowrap text-white shadow-lg backdrop-blur">
-            <div className="text-[11px] tracking-wider text-white/60 uppercase">{monthLabel(hovered)}</div>
+            <div className="text-[12px] tracking-wider text-white/60 uppercase">{monthLabel(hovered)}</div>
             <div className="text-[14px] font-semibold" style={{ color: hover.kind === "income" ? GOLD : "#8fb0ec" }}>
               {hover.kind === "income" ? "Entrou" : "Saiu"} {formatMoney(hover.kind === "income" ? hovered.income : hovered.expense)}
             </div>
-            <div className="text-[11.5px] text-white/70">Sobrou {formatMoney(hovered.balance)}</div>
+            <div className="text-[12px] text-white/70">Sobrou {formatMoney(hovered.balance)}</div>
           </div>
         </Html>
       )}

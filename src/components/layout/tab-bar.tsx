@@ -71,7 +71,7 @@ export function TabBar() {
                     </span>
                   )}
                 </span>
-                <span className={cn("text-[11px] font-medium", active ? "text-fg" : "text-fg-subtle")}>{t.label}</span>
+                <span className={cn("text-[12px] font-medium", active ? "text-fg" : "text-fg-subtle")}>{t.label}</span>
               </Link>
             </li>
           );

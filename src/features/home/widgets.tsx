@@ -451,7 +451,7 @@ export function CampaignCollectionPanel() {
                   trailing={
                     <span className="block leading-tight">
                       <span className="tnum block font-mono text-[13px] font-semibold text-ok">{formatMoneyCompact(s.receivedCents)}</span>
-                      <span className="tnum block font-mono text-[11.5px] text-warn">{formatMoneyCompact(s.receivableCents)} a receber</span>
+                      <span className="tnum block font-mono text-[12px] text-warn">{formatMoneyCompact(s.receivableCents)} a receber</span>
                     </span>
                   }
                 />

@@ -54,6 +54,17 @@ export default function CampaignsPage() {
     .filter((c) => matchesQuery(query, c.name, c.prize, c.code, dir.memberName(c.createdBy)))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+  const EMPTY_TITLE: Record<Filter, string> = {
+    active: "Nenhuma rifa ativa agora",
+    closed: "Nenhuma rifa encerrada ainda",
+    mine: "Você ainda não criou nenhuma rifa",
+    shared: "Nenhuma rifa compartilhada com você",
+    sell: "Nenhuma rifa aberta para você vender",
+    all: "Nenhuma rifa cadastrada ainda",
+  };
+  // Lista vazia sem busca: o botão de criar aparece só no centro, não no topo também.
+  const createInCenter = access.can("campaigns.create") && !query && !isLoading && !isError && rows.length === 0;
+
   const preview = previewId ? ((campaigns ?? []).find((c) => c.id === previewId) ?? null) : null;
 
   if (!enabled)
@@ -70,7 +81,8 @@ export default function CampaignsPage() {
         title="Campanhas e vendas"
         description="Rifas autorizadas para o seu perfil. Toque numa campanha para ver o resumo; abra para ver a grade e registrar vendas."
         actions={
-          access.can("campaigns.create") && (
+          access.can("campaigns.create") &&
+          !createInCenter && (
             <ButtonLink href="/campanhas/nova" variant="primary">
               <Plus /> Nova rifa
             </ButtonLink>
@@ -124,10 +136,10 @@ export default function CampaignsPage() {
               empty={
                 <EmptyState
                   icon={<Ticket />}
-                  title={query ? "Nenhuma campanha encontrada" : "Nenhuma campanha neste filtro"}
-                  description={query ? "Tente buscar por outro termo." : "Troque o filtro ou crie uma nova rifa."}
+                  title={query ? "Nenhuma rifa encontrada" : EMPTY_TITLE[filter]}
+                  description={query ? "Tente buscar por outro termo." : filter === "all" ? undefined : "Troque o filtro acima para ver as outras rifas."}
                   action={
-                    access.can("campaigns.create") && !query ? (
+                    createInCenter ? (
                       <ButtonLink href="/campanhas/nova" variant="primary">
                         <Plus /> Nova rifa
                       </ButtonLink>

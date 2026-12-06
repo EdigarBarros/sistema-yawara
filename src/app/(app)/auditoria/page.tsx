@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { AlertTriangle, RotateCcw, ScrollText, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Copy, Filter, MoreHorizontal, RotateCcw, ScrollText, Trash2, X } from "lucide-react";
 import type { AuditLogEntry, AuditOutcome, AuditQuery } from "@/types";
 import { services } from "@/services";
 import { useAccess } from "@/hooks/use-access";
@@ -23,7 +23,9 @@ import { DataTable, type Column } from "@/components/shared/data-table";
 import { FilterSelect, Toolbar } from "@/components/shared/filters";
 import { DemoNotice, EmptyState, ErrorState, RestrictedState } from "@/components/shared/states";
 import { confirmAction } from "@/components/shared/confirm";
-import { moduleLabel, resourceLabel } from "./audit-labels";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/menu";
+import { cn } from "@/lib/utils";
+import { actionLabel, moduleLabel, resourceLabel } from "./audit-labels";
 
 /** Registros por página (cursor). */
 const PAGE_SIZE = 50;
@@ -36,86 +38,6 @@ const OUTCOMES: Record<AuditOutcome, { label: string; tone: Tone }> = {
   denied: { label: "Recusada", tone: "danger" },
   failed: { label: "Falhou", tone: "warn" },
 };
-
-/** Nomes legíveis das operações (a parte depois do ponto em "modulo.acao"). */
-const ACTION_LABELS: Record<string, string> = {
-  // Servidor (Cloud Functions)
-  create: "Criação",
-  update: "Edição",
-  export: "Exportação",
-  archive: "Arquivamento",
-  restore: "Restauração",
-  approve: "Aprovação",
-  setStatus: "Mudança de situação",
-  setAccess: "Mudança de acesso",
-  addVersion: "Nova versão",
-  duplicate: "Duplicação",
-  close: "Encerramento",
-  reopen: "Reabertura",
-  recount: "Conferência de totais",
-  registerSale: "Registro de venda",
-  updateSale: "Edição de venda",
-  setSaleStatus: "Mudança de situação da venda",
-  confirmPayment: "Confirmação de pagamento",
-  revertPayment: "Confirmação de pagamento desfeita",
-  cancelSale: "Cancelamento de venda",
-  releaseSale: "Liberação de números",
-  addTask: "Tarefa adicionada",
-  updateTask: "Tarefa alterada",
-  addScheduleItem: "Programação: item adicionado",
-  removeScheduleItem: "Programação: item removido",
-  addSupplier: "Fornecedor adicionado",
-  updateSupplier: "Fornecedor alterado",
-  addAttendee: "Participante adicionado",
-  setAttendance: "Presença registrada",
-  addSpeaker: "Palestrante adicionado",
-  removeSpeaker: "Palestrante removido",
-  setCertificateStatus: "Situação dos certificados",
-  linkDocument: "Documento vinculado",
-  addFiles: "Arquivos adicionados",
-  attachReceipt: "Comprovante anexado",
-  createRole: "Cargo criado",
-  updateRole: "Cargo alterado",
-  createDepartment: "Departamento criado",
-  updateDepartment: "Departamento alterado",
-  updateMember: "Integrante alterado",
-  inviteMember: "Convite enviado",
-  renewInvitation: "Convite renovado",
-  revokeInvitation: "Convite revogado",
-  acceptInvitation: "Convite aceito",
-  signIn: "Início de sessão",
-  updateInstitution: "Dados institucionais alterados",
-  setModuleEnabled: "Módulo ativado ou desativado",
-  createDocumentCategory: "Categoria de documento criada",
-  renameDocumentCategory: "Categoria de documento renomeada",
-  deleteDocumentCategory: "Categoria de documento apagada",
-  createFolder: "Pasta de documentos criada",
-  renameFolder: "Pasta de documentos renomeada",
-  deleteFolder: "Pasta de documentos apagada",
-  createFinanceCategory: "Categoria financeira criada",
-  renameFinanceCategory: "Categoria financeira renomeada",
-  // Demonstração (históricos dos registros)
-  created: "Criação",
-  updated: "Edição",
-  status: "Mudança de situação",
-  shared: "Compartilhamento",
-  archived: "Arquivamento",
-  restored: "Restauração",
-  sale: "Venda",
-  payment: "Pagamento",
-  cancelled: "Cancelamento",
-  released: "Liberação",
-  closed: "Encerramento",
-  reopened: "Reabertura",
-  version: "Nova versão",
-  duplicated: "Duplicação",
-  attachment: "Anexo",
-};
-
-function actionLabel(action: string) {
-  const verb = action.includes(".") ? action.slice(action.indexOf(".") + 1) : action;
-  return ACTION_LABELS[verb] ?? action;
-}
 
 /** Link para o registro, quando ele tem página própria (o acesso é conferido na própria página). */
 function resourceHref(e: AuditLogEntry): string | null {
@@ -161,6 +83,7 @@ export default function AuditPage() {
   const uid = useSession((s) => s.userId) ?? "anon";
   const allowed = access.can("audit.view");
   const [filter, setFilter] = useState<ActiveFilter>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const audit = useInfiniteQuery({
     queryKey: [uid, "audit", filter?.field ?? "", filter?.value ?? ""],
@@ -181,18 +104,22 @@ export default function AuditPage() {
     { success: (n) => (n === 1 ? "Registro apagado" : `${n} registros apagados`) },
   );
   const confirmRemove = async (ids: string[]) => {
+    const many = ids.length > 1;
     const ok = await confirmAction({
-      title: ids.length === 1 ? "Apagar este registro da auditoria?" : `Apagar os ${ids.length} registros carregados?`,
-      description: "Não dá para desfazer. Fica um registro dizendo quantos foram apagados e por quem.",
-      confirmLabel: "Apagar",
+      title: many ? `Apagar ${ids.length} registros da auditoria?` : "Apagar este registro da auditoria?",
+      description: many
+        ? `Serão apagados os ${ids.length} registros que estão carregados nesta tela${filter ? ", com o filtro atual" : ""}. Os que ainda não foram carregados ficam. Não dá para desfazer; fica um registro dizendo quantos foram apagados e por quem.`
+        : "Não dá para desfazer. Fica um registro dizendo que foi apagado e por quem.",
+      confirmLabel: many ? `Apagar ${ids.length} registros` : "Apagar",
       tone: "danger",
+      typeToConfirm: many ? "APAGAR" : undefined,
     });
     if (ok) await removeLogs.runSafe(ids);
   };
   const deleteButton = (e: AuditLogEntry) =>
     support && (
-      <Button size="icon-sm" variant="ghost" aria-label="Apagar registro" disabled={removeLogs.pending} onClick={() => void confirmRemove([e.id])}>
-        <Trash2 />
+      <Button size="sm" variant="ghost" className="text-danger" disabled={removeLogs.pending} onClick={() => void confirmRemove([e.id])}>
+        <Trash2 /> Apagar registro
       </Button>
     );
 
@@ -231,17 +158,6 @@ export default function AuditPage() {
         ) : (
           <span className="truncate">{label}</span>
         )}
-        <button
-          type="button"
-          onClick={(ev) => {
-            ev.stopPropagation();
-            setFilter({ field: "resourceId", value: e.resourceId! });
-          }}
-          title="Ver só os registros deste item"
-          className="max-w-[180px] truncate text-left font-mono text-[11px] text-fg-subtle hover:text-fg"
-        >
-          {e.resourceId}
-        </button>
       </span>
     );
   };
@@ -255,15 +171,41 @@ export default function AuditPage() {
     );
   };
 
+  const toggle = (e: AuditLogEntry) => setOpenId((cur) => (cur === e.id ? null : e.id));
+  const details = (e: AuditLogEntry) => (
+    <AuditDetails
+      entry={e}
+      authorName={authorName(e)}
+      extra={deleteButton(e)}
+      onFilterResource={
+        e.resourceId && filter?.field !== "resourceId"
+          ? () => {
+              setFilter({ field: "resourceId", value: e.resourceId! });
+              setOpenId(null);
+            }
+          : undefined
+      }
+    />
+  );
+
   const columns: Column<AuditLogEntry>[] = [
     { key: "at", header: "Data e hora", className: "whitespace-nowrap tnum text-fg-muted", cell: (e) => formatDateTime(e.at) },
     { key: "actor", header: "Autor", cell: (e) => <span className="font-medium">{authorName(e)}</span> },
     { key: "module", header: "Módulo", hideBelow: "lg", cell: (e) => <span className="text-fg-muted">{moduleLabel(e.module)}</span> },
-    { key: "action", header: "Ação", cell: (e) => <span title={e.action}>{actionLabel(e.action)}</span> },
+    { key: "action", header: "Ação", cell: (e) => <span>{actionLabel(e.action)}</span> },
     { key: "resource", header: "Registro", hideBelow: "xl", cell: resourceCell },
-    { key: "summary", header: "Resumo", cell: (e) => <span className="line-clamp-2 max-w-[420px] text-[13px] text-fg-muted">{e.summary}</span> },
+    {
+      key: "summary",
+      header: "Resumo",
+      cell: (e) => <span className={cn("max-w-[420px] text-[13px] text-fg-muted", openId === e.id ? "block" : "line-clamp-2")}>{e.summary}</span>,
+    },
     { key: "outcome", header: "Resultado", cell: outcomeBadge },
-    ...(support ? [{ key: "delete", header: "", align: "right" as const, cell: deleteButton }] : []),
+    {
+      key: "open",
+      header: <span className="sr-only">Detalhes</span>,
+      align: "right" as const,
+      cell: (e) => <ChevronDown aria-hidden className={cn("ml-auto size-4 text-fg-subtle transition-transform", openId === e.id && "rotate-180")} />,
+    },
   ];
 
   const memberOptions = [...dir.members].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((m) => ({ value: m.id, label: m.name }));
@@ -282,14 +224,28 @@ export default function AuditPage() {
         }
         actions={
           <>
-            {support && rows.length > 0 && (
-              <Button variant="danger" loading={removeLogs.pending} onClick={() => void confirmRemove(rows.map((e) => e.id))}>
-                <Trash2 /> Apagar lista carregada
-              </Button>
-            )}
             <Button variant="secondary" loading={audit.isRefetching && !audit.isFetchingNextPage} onClick={() => void audit.refetch()}>
               <RotateCcw /> Atualizar
             </Button>
+            {support && rows.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="secondary" size="icon" aria-label="Mais ações da auditoria" loading={removeLogs.pending}>
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem
+                    tone="danger"
+                    icon={<Trash2 />}
+                    hint={`Os ${rows.length} registros carregados nesta tela${filter ? " (com o filtro atual)" : ""}`}
+                    onSelect={() => void confirmRemove(rows.map((e) => e.id))}
+                  >
+                    Apagar {rows.length === 1 ? "1 registro" : `${rows.length} registros`}…
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </>
         }
       />
@@ -319,7 +275,7 @@ export default function AuditPage() {
             />
             {filter?.field === "resourceId" && (
               <Badge tone="gold" className="h-8 gap-2 pr-1">
-                Registro {filter.value}
+                Só um registro
                 <button type="button" onClick={() => setFilter(null)} aria-label="Remover filtro de registro" className="grid size-5 place-items-center rounded-full hover:bg-gold/20">
                   <X className="size-3" />
                 </button>
@@ -340,6 +296,9 @@ export default function AuditPage() {
               loading={audit.isPending}
               pageSize={10_000}
               getRowId={(e) => e.id}
+              onRowClick={toggle}
+              expandedId={openId}
+              renderExpanded={details}
               rowClassName={(e) => (e.outcome !== "success" ? "bg-danger/[0.03]" : undefined)}
               mobileCard={(e) => (
                 <div className="min-w-0 space-y-1">
@@ -350,8 +309,7 @@ export default function AuditPage() {
                   <p className="text-[12px] text-fg-subtle">
                     {formatDateTime(e.at)} · {authorName(e)} · {moduleLabel(e.module)}
                   </p>
-                  <p className="line-clamp-2 text-[12.5px] text-fg-muted">{e.summary}</p>
-                  {support && <div className="flex justify-end">{deleteButton(e)}</div>}
+                  <p className={cn("text-[12.5px] text-fg-muted", openId !== e.id && "line-clamp-2")}>{e.summary}</p>
                 </div>
               )}
               empty={
@@ -390,5 +348,63 @@ export default function AuditPage() {
         )}
       </section>
     </>
+  );
+}
+
+/** Detalhes de um registro aberto: resumo inteiro, dados extras e identificadores atrás de "Copiar". */
+function AuditDetails({ entry: e, authorName, onFilterResource, extra }: { entry: AuditLogEntry; authorName: string; onFilterResource?: () => void; extra?: React.ReactNode }) {
+  const facts = Object.entries(e.details ?? {}).filter(([, v]) => v !== null && v !== "");
+  return (
+    <div className="grid gap-3 rounded-lg border border-line bg-surface p-4 text-[13px] md:grid-cols-[1fr_auto]" onClick={(ev) => ev.stopPropagation()}>
+      <div className="min-w-0 space-y-2.5">
+        <p className="text-fg">{e.summary}</p>
+        <p className="text-[12px] text-fg-subtle">
+          {formatDateTime(e.at)} · {authorName}
+          {e.onBehalfByName && ` (pelo suporte: ${e.onBehalfByName})`} · {moduleLabel(e.module)} · {resourceLabel(e)}
+        </p>
+        {facts.length > 0 && (
+          <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+            {facts.map(([k, v]) => (
+              <div key={k} className="flex min-w-0 gap-2">
+                <dt className="shrink-0 text-fg-subtle">{k}</dt>
+                <dd className="min-w-0 truncate text-fg-muted">{String(v)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+      <div className="flex flex-wrap items-start gap-2 md:max-w-[260px] md:justify-end">
+        {e.resourceId && <CopyButton label="Copiar ID do registro" value={e.resourceId} />}
+        <CopyButton label="Copiar código da operação" value={e.requestId ? `${e.action} · ${e.requestId}` : e.action} />
+        {onFilterResource && (
+          <Button size="sm" variant="ghost" onClick={onFilterResource}>
+            <Filter /> Só este registro
+          </Button>
+        )}
+        {extra}
+      </div>
+    </div>
+  );
+}
+
+function CopyButton({ label, value }: { label: string; value: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      title={value}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          setDone(true);
+          setTimeout(() => setDone(false), 1600);
+        } catch {
+          /* sem área de transferência: o valor fica no título do botão */
+        }
+      }}
+    >
+      {done ? <Check /> : <Copy />} {done ? "Copiado" : label}
+    </Button>
   );
 }

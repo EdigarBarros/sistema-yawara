@@ -3,20 +3,17 @@
 import { CalendarClock, Gift, Ticket } from "lucide-react";
 import type { Campaign, CampaignSummary } from "@/types";
 import { AREA_COLORS } from "@/components/layout/nav";
-import { CAMPAIGN_STATUS } from "@/lib/labels";
-import { daysBetween, formatDate, formatMoneyCompact, todayDateOnly } from "@/lib/format";
+import { daysBetween, formatMoneyCompact, todayDateOnly } from "@/lib/format";
 import { OwnershipBadge, StatusBadge } from "@/components/shared/badges";
-import { ProgressRing, ShowcaseCard, countdownLabel } from "@/components/shared/showcase";
+import { ProgressRing, ShowcaseCard } from "@/components/shared/showcase";
 import { Skeleton } from "@/components/ui/misc";
+import { campaignStatusMeta, drawSentence, isDrawPending } from "@/lib/campaign-state";
 
 export const CAMPAIGN_COLOR = AREA_COLORS["/campanhas"] ?? "#e1af37";
 
 /** Texto do sorteio: "Sorteio em 5 dias", "Sorteio hoje", "Sorteado em 12/03"... */
 export function drawLabel(c: Campaign) {
-  if (!c.drawDate) return "Sem data de sorteio";
-  const days = daysBetween(todayDateOnly(), c.drawDate);
-  if (days < 0) return `Sorteio foi em ${formatDate(c.drawDate)}`;
-  return `Sorteio ${countdownLabel(days)}`;
+  return drawSentence(c);
 }
 
 /** Cartão de uma rifa na vitrine: progresso em anel, dinheiro e prazo do sorteio. */
@@ -34,6 +31,7 @@ export function CampaignCard({
 }) {
   const pct = s && s.total > 0 ? Math.round((s.sold / s.total) * 100) : 0;
   const closed = c.status === "closed";
+  const pending = isDrawPending(c);
   const soon = !!c.drawDate && !closed && daysBetween(todayDateOnly(), c.drawDate) <= 7 && daysBetween(todayDateOnly(), c.drawDate) >= 0;
 
   return (
@@ -48,11 +46,11 @@ export function CampaignCard({
           </span>
           <span className="truncate font-mono text-[12px] text-fg-subtle">{c.code}</span>
         </span>
-        <StatusBadge meta={CAMPAIGN_STATUS[c.status]} />
+        <StatusBadge meta={campaignStatusMeta(c)} />
       </span>
 
       <span className="mt-3 block min-w-0">
-        <span className="line-clamp-2 block font-display text-[21px] leading-tight font-bold">{c.name}</span>
+        <span className="line-clamp-2 font-display text-[21px] leading-tight font-bold">{c.name}</span>
         <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] text-fg-muted">
           <Gift className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
           <span className="truncate">{c.prize}</span>
@@ -68,7 +66,7 @@ export function CampaignCard({
         ) : salesState === "loading" ? (
           <Skeleton className="size-[76px] rounded-full" />
         ) : (
-          <span className="grid size-[76px] shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-center text-[11px] text-fg-subtle">
+          <span className="grid size-[76px] shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-center text-[12px] text-fg-subtle">
             Indisponível
           </span>
         )}
@@ -81,7 +79,7 @@ export function CampaignCard({
       </span>
 
       <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
-        <span className={`inline-flex items-center gap-1.5 text-[12.5px] ${soon ? "font-semibold text-gold-fg" : "text-fg-muted"}`}>
+        <span className={`inline-flex items-center gap-1.5 text-[12.5px] ${pending ? "font-semibold text-warn" : soon ? "font-semibold text-gold-fg" : "text-fg-muted"}`}>
           <CalendarClock className="size-3.5" aria-hidden />
           {drawLabel(c)}
         </span>
@@ -97,7 +95,7 @@ export function CampaignCard({
 function Mini({ label, value, tone }: { label: string; value: string; tone?: "ok" | "warn" }) {
   return (
     <span className="block min-w-0">
-      <span className="block text-[11px] text-fg-subtle">{label}</span>
+      <span className="block text-[12px] text-fg-subtle">{label}</span>
       <span className={`tnum block truncate font-mono text-[14px] font-semibold ${tone === "ok" ? "text-ok" : tone === "warn" ? "text-warn" : "text-fg"}`}>{value}</span>
     </span>
   );

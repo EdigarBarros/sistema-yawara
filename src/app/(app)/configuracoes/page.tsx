@@ -20,7 +20,7 @@ import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { errorMessage, notifyError, notifySuccess } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
-import { ChoiceCards, Field, Input, Switch } from "@/components/ui/form";
+import { ChoiceCards, Field, Input, Select, Switch } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 import { DetailList, PageHeader, Panel } from "@/components/shared/page";
 import { DemoNotice, ErrorState, InlineLoader, RestrictedState } from "@/components/shared/states";
@@ -31,7 +31,7 @@ import { changedInstitutionFields, INSTITUTION_FIELDS } from "./institution";
 const SECTIONS = [
   { key: "instituicao", label: "Dados institucionais", icon: Landmark },
   { key: "identidade", label: "Identidade visual", icon: Palette },
-  { key: "organizacao", label: "Cargos, departamentos e permissões", icon: ShieldCheck },
+  { key: "organizacao", label: "Cargos e permissões", icon: ShieldCheck },
   { key: "categorias-documentos", label: "Categorias de documentos", icon: FolderTree },
   { key: "categorias-financeiras", label: "Categorias financeiras", icon: Wallet },
   { key: "modulos", label: "Módulos", icon: LayoutGrid },
@@ -153,8 +153,8 @@ function IdentitySection() {
               <div className="h-14" style={{ background: s.hex }} />
               <div className="px-3 py-2">
                 <p className="text-[13px] font-semibold">{s.name}</p>
-                <p className="font-mono text-[11.5px] text-fg-subtle">{s.hex}</p>
-                <p className="text-[11.5px] text-fg-muted">{s.use}</p>
+                <p className="font-mono text-[12px] text-fg-subtle">{s.hex}</p>
+                <p className="text-[12px] text-fg-muted">{s.use}</p>
               </div>
             </li>
           ))}
@@ -652,13 +652,13 @@ export default function SettingsPage() {
       />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
         <nav aria-label="Seções" className="lg:self-start">
-          <select value={current} onChange={(e) => router.replace(`${pathname}?secao=${e.target.value}`)} aria-label="Seção" className="h-10 w-full rounded-lg border border-line-strong bg-sunken px-3 text-[14px] lg:hidden">
+          <Select value={current} onChange={(e) => router.replace(`${pathname}?secao=${e.target.value}`)} aria-label="Seção" className="h-10 w-full rounded-lg border border-line-strong bg-sunken px-3 text-[14px] lg:hidden">
             {visible.map((s) => (
               <option key={s.key} value={s.key}>
                 {s.label}
               </option>
             ))}
-          </select>
+          </Select>
           <ul className="hidden space-y-0.5 lg:block">
             {visible.map((s) => {
               const Icon = s.icon;

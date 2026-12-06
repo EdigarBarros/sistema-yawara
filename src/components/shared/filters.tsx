@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { useGlide } from "@/hooks/use-glide";
 import { swap } from "@/lib/transition";
 
@@ -86,7 +87,7 @@ export function FilterChips<T extends string>({
           >
             {o.icon}
             {o.label}
-            {o.count !== undefined && <span className={cn("font-mono text-[11px]", active ? "text-gold-fg" : "text-fg-subtle")}>{o.count}</span>}
+            {o.count !== undefined && <span className={cn("count", active ? "text-gold-fg" : o.count === 0 ? "text-fg-subtle/60" : "text-fg-subtle")}>{o.count}</span>}
           </button>
         );
       })}
@@ -113,21 +114,5 @@ export function FilterSelect({
   label: string;
   className?: string;
 }) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={cn(
-        "h-9 w-full min-w-0 rounded-lg sm:w-auto sm:max-w-full border border-line-strong bg-sunken pr-8 pl-3 text-[13px] text-fg focus:border-gold/60 focus:outline-none",
-        className,
-      )}
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
+  return <SelectMenu variant="filter" aria-label={label} value={value} onChange={onChange} options={options} className={cn("sm:max-w-full", className)} />;
 }

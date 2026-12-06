@@ -20,6 +20,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { MemberSelect } from "@/components/shared/pickers";
 import { AudiencePicker } from "@/components/shared/audience";
 import { FormAlert } from "@/components/shared/form-alert";
+import { UnsavedNote } from "@/components/shared/unsaved";
 
 /** Sugestões do campo "Esporte" (pode digitar outro). */
 const SPORT_SUGGESTIONS = ["Futsal", "Futebol society", "Vôlei", "Vôlei de praia", "Basquete", "Handebol", "Natação", "Atletismo", "Tênis de mesa", "Xadrez", "Queimada", "E-sports", "Bateria"];
@@ -89,10 +90,11 @@ function TeamFormBody({ onOpenChange, team }: Props) {
       description="Treinos, elenco, jogos e competições são cadastrados na página da modalidade."
       footer={
         <>
+          {!!team && <UnsavedNote dirty={formState.isDirty} />}
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button variant="primary" onClick={onSubmit} loading={save.pending}>
+          <Button variant="primary" disabled={!!team && !formState.isDirty} onClick={onSubmit} loading={save.pending}>
             {team ? "Salvar alterações" : "Criar modalidade"}
           </Button>
         </>

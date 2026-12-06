@@ -20,6 +20,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { MemberSelect, FilePicker } from "@/components/shared/pickers";
 import { editSaleSchema, type EditSaleFormValues } from "./schemas";
 import { CampaignNotice } from "./notice";
+import { UnsavedNote } from "@/components/shared/unsaved";
 
 const METHODS = Object.entries(PAYMENT_METHOD_LABELS) as [PaymentMethod, string][];
 
@@ -100,11 +101,12 @@ function EditSaleBody({ onOpenChange, campaign, sale }: SaleDialogProps) {
         description={`Números ${formatNumberRanges(sale.numbers, campaign.quantity)} · as alterações ficam no histórico`}
         footer={
           <>
+            <UnsavedNote dirty={formState.isDirty} />
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
             <Button
-              variant="primary"
+              variant="primary" disabled={!formState.isDirty}
               loading={save.pending}
               onClick={handleSubmit(async (v) => {
                 const r = await save.runSafe(v);

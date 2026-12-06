@@ -10,12 +10,12 @@ import { cn } from "@/lib/utils";
 import { errorMessage } from "@/lib/notify";
 import { isDemoMode } from "@/lib/mode";
 import { ButtonLink } from "@/components/ui/button";
-import { PageHeader, Panel } from "@/components/shared/page";
+import { Panel } from "@/components/shared/page";
 import { DemoNotice, EmptyState, ErrorState, InlineLoader, RestrictedState } from "@/components/shared/states";
 import { ListRow } from "@/components/shared/list-row";
 import { ColumnChart } from "@/components/shared/column-chart";
 import { CampaignCollectionPanel, FinanceStats, RecentEntriesPanel, StatsRow } from "@/features/home/widgets";
-import { FinanceNav } from "@/features/finance/finance-nav";
+import { FinanceHeader } from "@/features/finance/finance-nav";
 import { byMonth } from "@/features/finance/utils";
 
 export default function FinanceOverviewPage() {
@@ -30,10 +30,8 @@ export default function FinanceOverviewPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Controle interno"
-        title="Financeiro"
-        description="Receitas, despesas e pendências da Atlética."
+      <FinanceHeader
+        hint="Resumo dos últimos meses, pendências e arrecadação das campanhas."
         actions={
           access.can("finance.register") && (
             <>
@@ -47,7 +45,6 @@ export default function FinanceOverviewPage() {
           )
         }
       />
-      <FinanceNav />
       {isDemoMode && (
         <DemoNotice className="mb-5">Todos os valores são fictícios e servem apenas para demonstrar a interface. Não há integração bancária nem pagamentos reais.</DemoNotice>
       )}

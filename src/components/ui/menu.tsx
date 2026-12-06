@@ -117,7 +117,7 @@ export function TabsTrigger({ className, children, count, ...props }: ComponentP
       {...props}
     >
       {children}
-      {count !== undefined && <span className="rounded-full bg-surface-3 px-1.5 font-mono text-[11px] text-fg-muted">{count}</span>}
+      {count !== undefined && <span className={count === 0 ? "count rounded-full bg-surface-2 px-1.5 text-fg-subtle/70" : "count rounded-full bg-surface-3 px-1.5 text-fg-muted"}>{count}</span>}
     </TB.Trigger>
   );
 }

@@ -103,9 +103,9 @@ export function MemberCard({
             <span aria-hidden className="size-2 rounded-full" style={{ background: color }} />
             {dir.departmentOf(member.id)?.name ?? "—"}
           </p>
-          {member.email && <p className="mt-1 max-w-full truncate text-[11.5px] text-fg-subtle">{member.email}</p>}
+          {member.email && <p className="mt-1 max-w-full truncate text-[12px] text-fg-subtle">{member.email}</p>}
 
-          <div className="mt-auto flex w-full items-center justify-between gap-2 border-t border-line pt-3 mt-4 text-[11.5px] text-fg-subtle">
+          <div className="mt-auto flex w-full items-center justify-between gap-2 border-t border-line pt-3 mt-4 text-[12px] text-fg-subtle">
             <span className="flex items-center gap-1.5">
               <CalendarDays className="size-3.5" aria-hidden />
               desde {formatDate(member.joinedAt)}

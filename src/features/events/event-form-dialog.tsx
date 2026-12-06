@@ -22,6 +22,7 @@ import { MemberMultiPicker } from "@/components/shared/pickers";
 import { AudiencePicker, AudienceSummary } from "@/components/shared/audience";
 import { FormAlert } from "@/components/shared/form-alert";
 import { eventSchema, type EventFormValues } from "./schemas";
+import { UnsavedNote } from "@/components/shared/unsaved";
 
 export const EVENT_SCOPES = ["department", "board", "all", "roles", "people"] as const;
 
@@ -123,10 +124,11 @@ function EventFormBody({ onOpenChange, event }: Props) {
       description={editing ? event!.code : "Criador e data de criação são registrados automaticamente."}
       footer={
         <>
+          {editing && <UnsavedNote dirty={formState.isDirty} />}
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button variant="primary" onClick={onSubmit} loading={save.pending}>
+          <Button variant="primary" disabled={editing && !formState.isDirty} onClick={onSubmit} loading={save.pending}>
             {editing ? "Salvar alterações" : "Criar evento"}
           </Button>
         </>

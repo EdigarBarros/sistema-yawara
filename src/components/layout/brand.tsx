@@ -22,7 +22,7 @@ export function BrandLockup({ collapsed, subtitle = "Atlética de Psicologia" }:
       {!collapsed && (
         <span className="min-w-0 leading-none">
           <span className="block truncate font-display text-[15px] font-bold tracking-[0.01em]">Central Yawara</span>
-          <span className="mt-1 block truncate text-[11px] text-fg-subtle">{subtitle}</span>
+          <span className="mt-1 block truncate text-[12px] text-fg-subtle">{subtitle}</span>
         </span>
       )}
     </span>

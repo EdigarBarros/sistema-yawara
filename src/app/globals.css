@@ -358,7 +358,7 @@
 @layer components {
   /* Rótulo pequeno em caixa alta — o "sobretítulo" do sistema */
   .eyebrow {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1;
     font-weight: 600;
     letter-spacing: 0.16em;
@@ -422,7 +422,8 @@
   /* Entrada animada: use com style={{ animationDelay }} para escalonar */
   .anim-rise { animation: rise 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
   .anim-pop { animation: pop 0.4s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
-  .anim-row { animation: slide-row 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+  /* Linhas de listas densas: curva contida, sem o "quique" dos cartões grandes. */
+  .anim-row { animation: slide-row 0.4s var(--spring) both; }
   .anim-grow { transform-origin: left; animation: grow-x 1s ease 0.3s both; }
   .anim-check { stroke-dasharray: 24; animation: check-draw 0.5s ease-out 0.45s both; }
   .anim-success { animation: success-pop 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
@@ -580,6 +581,14 @@
   .tnum {
     font-variant-numeric: tabular-nums;
   }
+
+  /* Contadores pequenos (filtros, abas, categorias): fonte do texto com números
+     tabulares. A fonte mono tem zero com ponto, que a 11–12 px lê como "8". */
+  .count {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+  }
 }
 
 /* Troca de elementos (lib/transition.ts): itens da lista deslizam até a nova posição,
@@ -618,4 +627,14 @@
   animation-delay: 0s !important;
   transition-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
+}
+
+/* Botão principal desabilitado: neutro (azul-acinzentado), não um dourado apagado
+   que parece clicável. Durante o carregamento (aria-busy) mantém a cor. */
+.btn-primary:disabled:not([aria-busy]),
+.btn-primary[aria-disabled="true"] {
+  background: var(--surface-3);
+  color: var(--fg-subtle);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  opacity: 1;
 }

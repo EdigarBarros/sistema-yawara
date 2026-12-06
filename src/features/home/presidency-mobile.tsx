@@ -66,7 +66,8 @@ export function RaffleTile({ className }: { className?: string }) {
           <Ticket className="size-5" strokeWidth={2.2} aria-hidden />
         </span>
         <span className="min-w-0">
-          <strong className="block font-display text-[24px] leading-none font-extrabold">Rifa</strong>
+          {/* Com rifa ativa, o nome dela é o título (evita "Rifa / Rifa Yawara"). */}
+          <strong className="block truncate font-display text-[24px] leading-none font-extrabold">{featured ? featured.name : "Rifa"}</strong>
           <span className="block truncate text-[13px] font-semibold opacity-80">
             {failed
               ? "Não foi possível carregar"
@@ -74,8 +75,8 @@ export function RaffleTile({ className }: { className?: string }) {
                 ? "Carregando…"
                 : featured
                   ? active.length > 1
-                    ? `${featured.name} · +${active.length - 1} ${active.length === 2 ? "outra" : "outras"}`
-                    : featured.name
+                    ? `Rifa em andamento · +${active.length - 1} ${active.length === 2 ? "outra" : "outras"}`
+                    : "Rifa em andamento"
                   : canCreate
                     ? "Nenhuma rifa agora · toque para criar"
                     : "Nenhuma rifa em andamento"}
@@ -126,7 +127,7 @@ export function Tile({ href, icon: Icon, color, title, info, badge, index }: Til
   return (
     <Link
       href={href}
-      className="press anim-rise group relative flex min-h-[124px] flex-col justify-between rounded-[22px] border border-line bg-surface p-4 hover:border-line-strong"
+      className="press anim-rise group relative flex min-h-[124px] flex-col justify-start rounded-[22px] border border-line bg-surface p-4 hover:border-line-strong"
       style={delay(140 + index * 60)}
     >
       <span className="flex items-start justify-between">
@@ -144,7 +145,8 @@ export function Tile({ href, icon: Icon, color, title, info, badge, index }: Til
       </span>
       <span className="mt-3 block min-w-0">
         <strong className="block text-[17px] leading-tight font-semibold">{title}</strong>
-        <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-fg-muted">{info}</span>
+        {/* Altura fixa de 2 linhas: os títulos dos atalhos ficam alinhados lado a lado. */}
+        <span className="mt-0.5 line-clamp-2 min-h-[2.75em] text-[13px] leading-snug text-fg-muted">{info}</span>
       </span>
     </Link>
   );
@@ -280,7 +282,7 @@ function PendingCard({ item, index }: { item: PendingItem; index: number }) {
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn("block text-[11px] font-bold tracking-[0.08em] uppercase", item.urgent ? "text-danger" : "text-gold-fg")}>{item.label}</span>
+          <span className={cn("block text-[12px] font-bold tracking-[0.08em] uppercase", item.urgent ? "text-danger" : "text-gold-fg")}>{item.label}</span>
           <span className="block text-[15.5px] leading-snug font-semibold">{item.title}</span>
           <span className="block truncate text-[13px] text-fg-muted">{item.detail}</span>
           <span className={cn("mt-2 inline-flex items-center gap-1 text-[13.5px] font-bold", item.urgent ? "text-danger" : "text-gold-fg")}>
@@ -326,7 +328,7 @@ export function PendingSection({ limit = PENDING_LIMIT, className }: { limit?: n
           )}
         </h2>
         {items.length > limit && (
-          <Link href="/avisos" className="inline-flex shrink-0 items-center gap-1 text-[13.5px] font-semibold text-gold-fg">
+          <Link href="/avisos" className="-my-2.5 inline-flex shrink-0 items-center gap-1 py-2.5 text-[13.5px] font-semibold text-gold-fg">
             Ver todos <ArrowRight className="size-4" aria-hidden />
           </Link>
         )}

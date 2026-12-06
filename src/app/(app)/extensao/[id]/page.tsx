@@ -18,7 +18,7 @@ import { downloadCsv, slugify } from "@/lib/export/common";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea } from "@/components/ui/form";
+import { Input, Select, Textarea } from "@/components/ui/form";
 import { Progress } from "@/components/ui/misc";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
 import { DetailList, MetaItem, PageHeader, Panel } from "@/components/shared/page";
@@ -385,7 +385,7 @@ export default function ProjectDetailPage() {
                   <StatusBadge meta={certificateStatusMeta(p.certificateStatus)} />
                 </div>
                 {editable && (
-                  <select
+                  <Select
                     aria-label="Situação dos certificados"
                     value={p.certificateStatus}
                     disabled={setCert.pending || (!isDemoMode && p.certificateStatus === "issued" && !canApprove)}
@@ -397,7 +397,7 @@ export default function ProjectDetailPage() {
                         {certificateStatusMeta(s).label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 )}
                 <p className="text-[12.5px] text-fg-muted">{restricted ? `${RESTRICTED_ATTENDEES_TEXT}.` : `${present} participante(s) com presença confirmada.`}</p>
                 {access.can("extension.export") && !restricted && (
