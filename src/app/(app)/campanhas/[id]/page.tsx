@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CalendarDays, Coins, Download, Gift, Hourglass, ListOrdered, Lock, LockOpen, MessageCircle, MoreHorizontal, Pencil, ShieldCheck, ShoppingCart, UserRound } from "lucide-react";
+import { BookOpen, CalendarDays, Coins, Download, Gift, Hourglass, ListOrdered, Lock, LockOpen, MessageCircle, MoreHorizontal, Pencil, Plus, ShieldCheck, ShoppingCart, UserRound } from "lucide-react";
 import { services } from "@/services";
 import { useAccess } from "@/hooks/use-access";
 import { useAction } from "@/hooks/use-action";
@@ -31,7 +31,7 @@ import { SalesTable } from "@/features/campaigns/sales-table";
 import { CampaignAccessSummary } from "@/features/campaigns/access-config";
 import { RelatedEventLabel } from "@/features/campaigns/event-field";
 import { CampaignNotice } from "@/features/campaigns/notice";
-import { ActionTile, RaffleMobile, type ActionTileProps, type RaffleMobileView } from "@/features/campaigns/mobile/raffle-mobile";
+import { RaffleMobile, type ActionTileProps, type RaffleMobileView } from "@/features/campaigns/mobile/raffle-mobile";
 import { ShareSheet } from "@/features/campaigns/mobile/share-sheet";
 import { UnpaidSheet, type UnpaidView } from "@/features/campaigns/mobile/unpaid-sheet";
 import { BatchSheet } from "@/features/campaigns/mobile/batch-sheet";
@@ -123,6 +123,11 @@ export default function CampaignDetailPage() {
     void refetch();
   };
 
+  const missingDetails = [
+    !campaign.startDate && !campaign.endDate && "período de vendas",
+    !campaign.drawDate && "data do sorteio",
+    !campaign.eventId && "evento relacionado",
+  ].filter(Boolean) as string[];
   const pendingSales = (sales ?? []).filter((x) => x.status === "pending").length;
   const quickActions: Omit<ActionTileProps, "index">[] = [
     {
@@ -336,10 +341,28 @@ export default function CampaignDetailPage() {
             />
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-            {quickActions.map((t, i) => (
-              <ActionTile key={t.title} {...t} index={i} />
-            ))}
+          {/* Atalhos numa barra compacta: a grade de números sobe na tela. */}
+          <div className="mt-4 flex flex-wrap gap-2" role="toolbar" aria-label="Atalhos da rifa">
+            {quickActions.map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.title}
+                  type="button"
+                  onClick={t.onClick}
+                  className="group flex min-h-[44px] items-center gap-2.5 rounded-xl border border-line bg-surface py-1.5 pr-3.5 pl-1.5 text-left transition-colors hover:border-line-strong hover:bg-surface-2"
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg text-[#06102e]" style={{ background: `linear-gradient(145deg, ${t.color}, ${t.color}b8)` }}>
+                    <Icon className="size-4" strokeWidth={2.2} aria-hidden />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[13px] leading-tight font-semibold">{t.title}</span>
+                    <span className="block text-[12px] leading-tight text-fg-subtle">{t.info}</span>
+                  </span>
+                  {!!t.badge && <span className="count ml-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 font-bold text-white">{t.badge}</span>}
+                </button>
+              );
+            })}
           </div>
 
           <Tabs value={tab} onValueChange={setTab} className="mt-6">
@@ -393,13 +416,19 @@ export default function CampaignDetailPage() {
                       { label: "Quantidade", value: `${campaign.quantity} números` },
                       { label: "Valor unitário", value: formatMoney(campaign.unitPrice) },
                       { label: "Arrecadação possível", value: formatMoney(campaign.quantity * campaign.unitPrice) },
-                      { label: "Início", value: formatDate(campaign.startDate) },
-                      { label: "Encerramento", value: formatDate(campaign.endDate) },
-                      { label: "Sorteio", value: campaign.drawDate ? drawSentence(campaign) : "—" },
-                      { label: "Evento relacionado", value: <RelatedEventLabel eventId={campaign.eventId} /> },
+                      // Campos vazios ficam de fora; quem pode editar vê o atalho "Adicionar" abaixo.
+                      ...(campaign.startDate ? [{ label: "Início", value: formatDate(campaign.startDate) }] : []),
+                      ...(campaign.endDate ? [{ label: "Encerramento", value: formatDate(campaign.endDate) }] : []),
+                      ...(campaign.drawDate ? [{ label: "Sorteio", value: drawSentence(campaign) }] : []),
+                      ...(campaign.eventId ? [{ label: "Evento relacionado", value: <RelatedEventLabel eventId={campaign.eventId} /> }] : []),
                       { label: "Departamento", value: dir.department(campaign.departmentId)?.name ?? "—" },
                     ]}
                   />
+                  {canManage && missingDetails.length > 0 && (
+                    <button type="button" onClick={() => setEditTab("dados")} className="mt-3 inline-flex min-h-8 items-center gap-1.5 text-[12.5px] font-medium text-gold-fg hover:underline">
+                      <Plus className="size-3.5" aria-hidden /> Adicionar {missingDetails.join(", ")}
+                    </button>
+                  )}
                   {campaign.notes && <p className="mt-4 rounded-lg border border-line bg-sunken px-3.5 py-3 text-[13px] text-fg-muted">{campaign.notes}</p>}
                 </Panel>
                 <Panel title="Registro" description="Preenchido automaticamente pela Central">

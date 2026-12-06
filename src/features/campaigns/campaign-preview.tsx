@@ -5,9 +5,9 @@ import { ArrowRight, BellRing, Megaphone } from "lucide-react";
 import type { Campaign, NumberStatus, Sale } from "@/types";
 import { useAccess } from "@/hooks/use-access";
 import { useDirectory } from "@/hooks/use-data";
-import { buildSlots, isSaleActive, padNumber, summarize } from "@/lib/raffle";
+import { isSaleActive, padNumber, summarize } from "@/lib/raffle";
 import { canSellIn } from "@/lib/policies";
-import { NUMBER_STATUS, SALE_STATUS } from "@/lib/labels";
+import { SALE_STATUS } from "@/lib/labels";
 import { formatDate, formatMoney, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent } from "@/components/ui/dialog";
@@ -41,7 +41,6 @@ function PreviewBody({ campaign: c, sales: allSales }: { campaign: Campaign; sal
   const dir = useDirectory();
   const sales = useMemo(() => (allSales ?? []).filter((s) => s.campaignId === c.id), [allSales, c.id]);
   const summary = allSales ? summarize(c, sales) : null;
-  const slots = useMemo(() => buildSlots(c, sales), [c, sales]);
 
   const sellers = useMemo(() => {
     const map = new Map<string, number>();
@@ -105,25 +104,16 @@ function PreviewBody({ campaign: c, sales: allSales }: { campaign: Campaign; sal
 
         {summary && (
           <section>
-            <SectionTitle>Grade de números</SectionTitle>
-            <div className="flex flex-wrap gap-[3px]" role="img" aria-label={`${summary.available} disponíveis, ${summary.reserved} reservados, ${summary.pending} pendentes, ${summary.paid} pagos`}>
-              {slots.map((slot, i) => (
-                <span
-                  key={slot.number}
-                  title={`${padNumber(slot.number, c.quantity)} · ${NUMBER_STATUS[slot.status].label}`}
-                  className={cn("anim-pop size-2.5 rounded-[3px]", SLOT_COLORS[slot.status])}
-                  style={{ animationDelay: `${Math.min(i, 300) * 2}ms` }}
-                />
-              ))}
-            </div>
-            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-fg-muted">
-              {(["available", "reserved", "pending", "paid"] as const).map((k) => (
-                <li key={k} className="inline-flex items-center gap-1.5">
-                  <span className={cn("size-2.5 rounded-[3px]", SLOT_COLORS[k])} aria-hidden />
-                  {k === "pending" ? "Pendente" : NUMBER_STATUS[k].label}
-                </li>
-              ))}
-            </ul>
+            <SectionTitle>Números</SectionTitle>
+            <NumberBar
+              total={summary.total}
+              parts={[
+                { key: "paid", value: summary.paid },
+                { key: "pending", value: summary.pending },
+                { key: "reserved", value: summary.reserved },
+                { key: "available", value: summary.available },
+              ]}
+            />
           </section>
         )}
 
@@ -188,6 +178,37 @@ function PreviewBody({ campaign: c, sales: allSales }: { campaign: Campaign; sal
         </section>
       </div>
     </SheetContent>
+  );
+}
+
+const PART_LABEL: Record<"paid" | "pending" | "reserved" | "available", string> = {
+  paid: "Pagos",
+  pending: "Pendentes",
+  reserved: "Reservados",
+  available: "Livres",
+};
+
+/** Barra segmentada (pago / pendente / reservado / livre): lida de relance, no lugar de uma grade de quadradinhos. */
+function NumberBar({ total, parts }: { total: number; parts: { key: keyof typeof PART_LABEL; value: number }[] }) {
+  return (
+    <div>
+      <div className="flex h-3 overflow-hidden rounded-full bg-surface-3" role="img" aria-label={parts.map((p) => `${p.value} ${PART_LABEL[p.key].toLowerCase()}`).join(", ")}>
+        {parts
+          .filter((p) => p.value > 0 && p.key !== "available")
+          .map((p) => (
+            <span key={p.key} className={cn("anim-grow block h-full first:rounded-l-full", SLOT_COLORS[p.key])} style={{ width: `${(p.value / Math.max(total, 1)) * 100}%` }} />
+          ))}
+      </div>
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px] sm:grid-cols-4">
+        {parts.map((p) => (
+          <li key={p.key} className="flex items-center gap-1.5 text-fg-muted">
+            <span className={cn("size-2.5 shrink-0 rounded-[3px]", SLOT_COLORS[p.key])} aria-hidden />
+            {PART_LABEL[p.key]}
+            <span className={cn("count ml-auto font-semibold text-fg", p.value === 0 && "text-fg-subtle")}>{p.value}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
