@@ -238,7 +238,7 @@ export default function AuditPage() {
             setFilter({ field: "resourceId", value: e.resourceId! });
           }}
           title="Ver só os registros deste item"
-          className="max-w-[180px] truncate text-left font-mono text-[11px] text-fg-subtle hover:text-fg"
+          className="max-w-[180px] truncate text-left font-mono text-[12px] text-fg-subtle hover:text-fg"
         >
           {e.resourceId}
         </button>

@@ -100,7 +100,7 @@ export function ColumnChart({ title, series, groups, format, extra, height = 240
           <table className="w-full text-[13px]">
             <caption className="sr-only">{title}</caption>
             <thead>
-              <tr className="border-b border-line text-left text-[11.5px] tracking-wide text-fg-subtle uppercase">
+              <tr className="border-b border-line text-left text-[12px] tracking-wide text-fg-subtle uppercase">
                 <th className="py-2 pr-4 font-semibold">Período</th>
                 {series.map((s) => (
                   <th key={s.name} className="py-2 pr-4 text-right font-semibold">

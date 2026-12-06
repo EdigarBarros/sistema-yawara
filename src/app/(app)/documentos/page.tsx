@@ -181,7 +181,7 @@ export default function DocumentsPage() {
                 <span className="flex items-center gap-2">
                   <FolderOpen className="size-4" /> Todas
                 </span>
-                <span className="tnum font-mono text-[11px] text-fg-subtle">
+                <span className="count text-fg-subtle">
                   <CountUp value={base.length} />
                 </span>
               </button>
@@ -198,7 +198,7 @@ export default function DocumentsPage() {
                   )}
                 >
                   <span className="truncate">{c.name}</span>
-                  <span className="tnum font-mono text-[11px] text-fg-subtle">
+                  <span className={cn("count", counts(c.id) === 0 ? "text-fg-subtle/50" : "text-fg-subtle")}>
                     <CountUp value={counts(c.id)} />
                   </span>
                 </button>

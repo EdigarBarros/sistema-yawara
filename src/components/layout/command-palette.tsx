@@ -172,7 +172,7 @@ export function CommandPalette() {
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-4 border-t border-line px-4 py-2.5 text-[11.5px] text-fg-subtle">
+          <div className="flex items-center gap-4 border-t border-line px-4 py-2.5 text-[12px] text-fg-subtle">
             <span className="flex items-center gap-1.5">
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd> navegar

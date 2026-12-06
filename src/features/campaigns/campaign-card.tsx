@@ -66,7 +66,7 @@ export function CampaignCard({
         ) : salesState === "loading" ? (
           <Skeleton className="size-[76px] rounded-full" />
         ) : (
-          <span className="grid size-[76px] shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-center text-[11px] text-fg-subtle">
+          <span className="grid size-[76px] shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-center text-[12px] text-fg-subtle">
             Indisponível
           </span>
         )}
@@ -95,7 +95,7 @@ export function CampaignCard({
 function Mini({ label, value, tone }: { label: string; value: string; tone?: "ok" | "warn" }) {
   return (
     <span className="block min-w-0">
-      <span className="block text-[11px] text-fg-subtle">{label}</span>
+      <span className="block text-[12px] text-fg-subtle">{label}</span>
       <span className={`tnum block truncate font-mono text-[14px] font-semibold ${tone === "ok" ? "text-ok" : tone === "warn" ? "text-warn" : "text-fg"}`}>{value}</span>
     </span>
   );

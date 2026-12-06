@@ -280,7 +280,7 @@ function PendingCard({ item, index }: { item: PendingItem; index: number }) {
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn("block text-[11px] font-bold tracking-[0.08em] uppercase", item.urgent ? "text-danger" : "text-gold-fg")}>{item.label}</span>
+          <span className={cn("block text-[12px] font-bold tracking-[0.08em] uppercase", item.urgent ? "text-danger" : "text-gold-fg")}>{item.label}</span>
           <span className="block text-[15.5px] leading-snug font-semibold">{item.title}</span>
           <span className="block truncate text-[13px] text-fg-muted">{item.detail}</span>
           <span className={cn("mt-2 inline-flex items-center gap-1 text-[13.5px] font-bold", item.urgent ? "text-danger" : "text-gold-fg")}>

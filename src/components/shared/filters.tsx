@@ -86,7 +86,7 @@ export function FilterChips<T extends string>({
           >
             {o.icon}
             {o.label}
-            {o.count !== undefined && <span className={cn("font-mono text-[11px]", active ? "text-gold-fg" : "text-fg-subtle")}>{o.count}</span>}
+            {o.count !== undefined && <span className={cn("count", active ? "text-gold-fg" : o.count === 0 ? "text-fg-subtle/60" : "text-fg-subtle")}>{o.count}</span>}
           </button>
         );
       })}

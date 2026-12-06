@@ -79,11 +79,11 @@ export function PermissionMatrix({ value, onChange, readOnly, lockReason }: Prop
           <caption className="sr-only">Permissões por módulo e atividade</caption>
           <thead>
             <tr className="border-b border-line bg-sunken">
-              <th scope="col" className="px-4 py-2.5 text-left text-[11.5px] font-semibold tracking-wide text-fg-subtle uppercase">
+              <th scope="col" className="px-4 py-2.5 text-left text-[12px] font-semibold tracking-wide text-fg-subtle uppercase">
                 Módulo
               </th>
               {ACTIONS.map((a) => (
-                <th key={a} scope="col" className="px-2 py-2.5 text-center text-[11.5px] font-semibold tracking-wide text-fg-subtle uppercase">
+                <th key={a} scope="col" className="px-2 py-2.5 text-center text-[12px] font-semibold tracking-wide text-fg-subtle uppercase">
                   {ACTION_LABELS[a]}
                 </th>
               ))}
@@ -100,7 +100,7 @@ export function PermissionMatrix({ value, onChange, readOnly, lockReason }: Prop
                     <div className="flex items-center justify-between gap-3">
                       <span>{m.label}</span>
                       {!readOnly && !moduleLocked && (
-                        <button type="button" onClick={() => toggleModule(m.key, !all)} className="text-[11.5px] font-medium text-gold-fg hover:underline">
+                        <button type="button" onClick={() => toggleModule(m.key, !all)} className="text-[12px] font-medium text-gold-fg hover:underline">
                           {all ? "Nenhuma" : "Todas"}
                         </button>
                       )}
@@ -155,7 +155,7 @@ export function PermissionMatrix({ value, onChange, readOnly, lockReason }: Prop
                       <input type="checkbox" className={cn("mt-0.5 size-4 accent-[var(--gold)]", lock && "opacity-45")} checked={set.has(p)} disabled={readOnly || !!lock} onChange={(e) => toggle(p, e.target.checked)} />
                       <span>
                         <b className="font-medium">{ACTION_LABELS[a]}</b> <span className="text-fg-muted">— {m.actions[a]}</span>
-                        {lock && <span className="block text-[11.5px] text-fg-subtle">{lock}</span>}
+                        {lock && <span className="block text-[12px] text-fg-subtle">{lock}</span>}
                       </span>
                     </label>
                   </li>

@@ -76,7 +76,7 @@ export function MemberMultiPicker({ value, onChange, includeInactive, placeholde
                 <MemberAvatar name={m.name} id={m.id} size={24} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{m.name}</span>
-                  <span className="block truncate text-[11.5px] text-fg-subtle">{dir.role(m.roleId)?.name}</span>
+                  <span className="block truncate text-[12px] text-fg-subtle">{dir.role(m.roleId)?.name}</span>
                 </span>
                 <span className={cn("grid size-4 place-items-center rounded border", selected ? "border-gold bg-gold text-gold-ink" : "border-line-strong")}>
                   {selected && <Check className="size-3" />}
@@ -174,7 +174,7 @@ export function FilePicker({ file, onChange, accept, hint, label = "Escolher arq
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium">{file.name}</p>
-          <p className="text-[11.5px] text-fg-subtle">Link do arquivo</p>
+          <p className="text-[12px] text-fg-subtle">Link do arquivo</p>
         </div>
         <button type="button" onClick={() => onChange(null)} className="grid size-8 place-items-center rounded-md text-fg-subtle hover:bg-surface-2 hover:text-fg" aria-label="Remover link">
           <X className="size-4" />
@@ -201,7 +201,7 @@ export function FilePicker({ file, onChange, accept, hint, label = "Escolher arq
         <FileTypeIcon name={file.name} size={36} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium">{file.name}</p>
-          <p className="text-[11.5px] text-fg-subtle">
+          <p className="text-[12px] text-fg-subtle">
             {formatBytes(file.size)} · {file.type || "formato não identificado"}
           </p>
         </div>
@@ -237,7 +237,7 @@ export function FilePicker({ file, onChange, accept, hint, label = "Escolher arq
           {label.toLowerCase()}
         </button>
       </p>
-      {hint && <p className="text-[11.5px] text-fg-subtle">{hint}</p>}
+      {hint && <p className="text-[12px] text-fg-subtle">{hint}</p>}
       {usesFileDatabase && (
         <button type="button" onClick={() => setLinkMode(true)} className="inline-flex items-center gap-1 text-[12px] text-fg-muted hover:text-fg hover:underline">
           <Link2 className="size-3.5" aria-hidden /> Arquivo grande? Informe um link
@@ -277,7 +277,7 @@ export function FileRow({
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] font-medium">{name}</p>
-        <p className="text-[11.5px] text-fg-subtle">
+        <p className="text-[12px] text-fg-subtle">
           {size === 0 ? "link" : fileExtension(name)}
           {size !== undefined && size > 0 && ` · ${formatBytes(size)}`}
           {meta && <> · {meta}</>}

@@ -56,7 +56,7 @@ export function NotificationsButton() {
       >
         <Bell className="size-[18px]" />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 grid min-w-[18px] place-items-center rounded-full bg-gold px-1 font-mono text-[10px] leading-[18px] font-semibold text-gold-ink ring-2 ring-bg">
+          <span className="absolute -top-1 -right-1 grid min-w-[18px] place-items-center rounded-full bg-gold px-1 font-sans text-[11px] tabular-nums leading-[18px] font-semibold text-gold-ink ring-2 ring-bg">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -65,7 +65,7 @@ export function NotificationsButton() {
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div>
             <p className="text-[14px] font-semibold">Notificações</p>
-            <p className="text-[11.5px] text-fg-subtle">{isDemoMode ? "Avisos internos da demonstração" : "Avisos internos da Central"}</p>
+            <p className="text-[12px] text-fg-subtle">{isDemoMode ? "Avisos internos da demonstração" : "Avisos internos da Central"}</p>
           </div>
           {unread > 0 && (
             <Button size="sm" variant="ghost" loading={markAll.pending} onClick={() => markAll.runSafe()}>
@@ -100,7 +100,7 @@ export function NotificationsButton() {
                         {isUnread && <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-gold" aria-label="Não lida" />}
                       </span>
                       <span className="mt-0.5 block text-[12px] leading-snug text-fg-muted">{n.body}</span>
-                      <span className="mt-1 block text-[11px] text-fg-subtle">{formatRelative(n.createdAt)}</span>
+                      <span className="mt-1 block text-[12px] text-fg-subtle">{formatRelative(n.createdAt)}</span>
                     </span>
                   </button>
                 </li>

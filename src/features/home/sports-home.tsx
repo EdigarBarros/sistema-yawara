@@ -73,7 +73,7 @@ function Scoreboard({ game, compact }: { game: NextGame; compact?: boolean }) {
       className="group relative block overflow-hidden rounded-[22px] border border-white/10 bg-[linear-gradient(135deg,#0a1f66,#030f45_65%)] p-5 text-white"
     >
       <span aria-hidden className="absolute -top-20 -right-12 size-60 rounded-full opacity-35 blur-3xl" style={{ background: SPORTS_COLOR }} />
-      <span className="relative flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-semibold tracking-[0.14em] text-white/70 uppercase">
+      <span className="relative flex flex-wrap items-center justify-between gap-2 text-[12px] font-semibold tracking-[0.14em] text-white/70 uppercase">
         <span className="inline-flex items-center gap-1.5">
           <Trophy className="size-3.5" aria-hidden /> Próximo jogo · {competition ?? "Amistoso"}
         </span>
@@ -139,7 +139,7 @@ function NextLineup({ team }: { team: SportTeam }) {
       >
         Abrir a quadra →
       </Link>
-      <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/40 px-3 py-1 text-[11.5px] text-white/80 backdrop-blur">
+      <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/40 px-3 py-1 text-[12px] text-white/80 backdrop-blur">
         Escalação · {team.lineup?.formation && team.lineup.formation !== "livre" ? team.lineup.formation : "livre"}
       </span>
     </div>

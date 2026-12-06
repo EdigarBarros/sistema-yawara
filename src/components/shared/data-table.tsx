@@ -71,7 +71,7 @@ export function DataTable<T>({
                   key={c.key}
                   scope="col"
                   className={cn(
-                    "px-4 py-2.5 text-[11.5px] font-semibold tracking-wide whitespace-nowrap text-fg-subtle uppercase first:pl-5 last:pr-5",
+                    "px-4 py-2.5 text-[12px] font-semibold tracking-wide whitespace-nowrap text-fg-subtle uppercase first:pl-5 last:pr-5",
                     c.align === "right" && "text-right",
                     c.hideBelow === "lg" && "hidden lg:table-cell",
                     c.hideBelow === "xl" && "hidden xl:table-cell",

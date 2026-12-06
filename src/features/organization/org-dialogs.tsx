@@ -100,7 +100,7 @@ export function DepartmentChecklist({
                 onChange={(e) => onChange(e.target.checked ? [...value, d.id] : value.filter((x) => x !== d.id))}
               />
               <span className="min-w-0 flex-1 truncate">{d.name}</span>
-              {!d.active && <span className="text-[11.5px] text-danger">desativado</span>}
+              {!d.active && <span className="text-[12px] text-danger">desativado</span>}
             </label>
           </li>
         );

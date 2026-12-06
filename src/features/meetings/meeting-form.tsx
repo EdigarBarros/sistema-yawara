@@ -381,7 +381,7 @@ export function MeetingForm({ meeting }: { meeting?: Meeting }) {
                               onChange={(e) => field.onChange(e.target.checked ? [...field.value, d.id] : field.value.filter((x) => x !== d.id))}
                             />
                             <span className="truncate">{d.name}</span>
-                            <span className="ml-auto shrink-0 text-[11.5px] text-fg-subtle">{formatDate(d.updatedAt)}</span>
+                            <span className="ml-auto shrink-0 text-[12px] text-fg-subtle">{formatDate(d.updatedAt)}</span>
                           </label>
                         </li>
                       ))}

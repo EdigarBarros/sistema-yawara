@@ -62,7 +62,7 @@ export function SalesTable({ campaign, sales, onOpen }: { campaign: Campaign; sa
       cell: (s) => (
         <span className="flex flex-col items-start gap-1">
           <StatusBadge meta={SALE_STATUS[s.status]} />
-          {s.status === "cancelled" && <span className="text-[11px] text-fg-subtle">{s.releasedAt ? "Números liberados" : "Números bloqueados"}</span>}
+          {s.status === "cancelled" && <span className="text-[12px] text-fg-subtle">{s.releasedAt ? "Números liberados" : "Números bloqueados"}</span>}
         </span>
       ),
     },
@@ -96,7 +96,7 @@ export function SalesTable({ campaign, sales, onOpen }: { campaign: Campaign; sa
             <div className="min-w-0">
               <p className="font-mono text-[13px] font-semibold">{formatNumberRanges(s.numbers, campaign.quantity)}</p>
               <p className="truncate text-[12.5px] text-fg-muted">{s.buyer?.name ?? "Comprador restrito"}</p>
-              <p className="text-[11.5px] text-fg-subtle">{dir.memberName(s.sellerId)}</p>
+              <p className="text-[12px] text-fg-subtle">{dir.memberName(s.sellerId)}</p>
             </div>
             <StatusBadge meta={SALE_STATUS[s.status]} />
           </div>

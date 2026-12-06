@@ -153,8 +153,8 @@ function IdentitySection() {
               <div className="h-14" style={{ background: s.hex }} />
               <div className="px-3 py-2">
                 <p className="text-[13px] font-semibold">{s.name}</p>
-                <p className="font-mono text-[11.5px] text-fg-subtle">{s.hex}</p>
-                <p className="text-[11.5px] text-fg-muted">{s.use}</p>
+                <p className="font-mono text-[12px] text-fg-subtle">{s.hex}</p>
+                <p className="text-[12px] text-fg-muted">{s.use}</p>
               </div>
             </li>
           ))}

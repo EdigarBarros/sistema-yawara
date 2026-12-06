@@ -68,7 +68,7 @@ function AccountMenu() {
         <MemberAvatar name={access.user.name} id={access.user.id} size={28} />
         <span className="hidden text-left leading-tight xl:block">
           <span className="block max-w-[150px] truncate text-[13px] font-semibold">{access.user.name}</span>
-          <span className="block max-w-[150px] truncate text-[11px] text-fg-subtle">{access.role?.name}</span>
+          <span className="block max-w-[150px] truncate text-[12px] text-fg-subtle">{access.role?.name}</span>
         </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-[280px]">
@@ -78,7 +78,7 @@ function AccountMenu() {
             <p className="truncate text-[13.5px] font-semibold">{access.user.name}</p>
             <p className="truncate text-[12px] text-fg-muted">{access.role?.name}</p>
             {access.user.email && (
-              <p className="truncate text-[11.5px] text-fg-subtle">
+              <p className="truncate text-[12px] text-fg-subtle">
                 {access.user.email}
                 {isDemoMode && " · fictício"}
               </p>

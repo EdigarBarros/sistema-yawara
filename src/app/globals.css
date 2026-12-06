@@ -358,7 +358,7 @@
 @layer components {
   /* Rótulo pequeno em caixa alta — o "sobretítulo" do sistema */
   .eyebrow {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1;
     font-weight: 600;
     letter-spacing: 0.16em;
@@ -579,6 +579,14 @@
   /* Números tabulares para valores e códigos */
   .tnum {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Contadores pequenos (filtros, abas, categorias): fonte do texto com números
+     tabulares. A fonte mono tem zero com ponto, que a 11–12 px lê como "8". */
+  .count {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
   }
 }
 

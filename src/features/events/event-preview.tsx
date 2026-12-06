@@ -143,7 +143,7 @@ function PreviewBody({ event: e, onDuplicate }: { event: AtleticaEvent; onDuplic
                       <li key={t.id} className="anim-row flex items-center gap-2.5 rounded-lg border border-line bg-surface-2 px-3 py-2 text-[13px]" style={{ animationDelay: `${i * 50}ms` }}>
                         <Circle className={`size-3.5 shrink-0 ${t.status === "blocked" ? "text-warn" : t.status === "doing" ? "text-info" : "text-fg-subtle"}`} aria-hidden />
                         <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                        {t.dueDate && <span className="tnum shrink-0 font-mono text-[11.5px] text-fg-subtle">{formatDate(t.dueDate)}</span>}
+                        {t.dueDate && <span className="tnum shrink-0 font-mono text-[12px] text-fg-subtle">{formatDate(t.dueDate)}</span>}
                         <StatusBadge meta={TASK_STATUS[t.status]} />
                       </li>
                     ))}

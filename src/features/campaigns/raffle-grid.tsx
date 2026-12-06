@@ -171,7 +171,7 @@ export function RaffleBoard({
               aria-invalid={!!jumpError}
               className="h-9 w-36 rounded-lg border border-line-strong bg-sunken pr-2 pl-8 text-[13px] focus:border-gold/60 focus:outline-none aria-[invalid=true]:border-danger/70"
             />
-            {jumpError && <p role="alert" className="absolute top-full left-0 mt-1 w-56 text-[11.5px] text-danger">{jumpError}</p>}
+            {jumpError && <p role="alert" className="absolute top-full left-0 mt-1 w-56 text-[12px] text-danger">{jumpError}</p>}
           </form>
           {canSelect && onToggleSelecting && (
             <Button size="md" variant={selecting ? "primary" : "secondary"} onClick={onToggleSelecting} aria-pressed={selecting} className="h-9">

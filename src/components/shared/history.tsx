@@ -48,7 +48,7 @@ export function HistoryTimeline({ entries, limit = 8, className }: { entries: Hi
               </p>
               <p className="mt-1 text-[12px] text-fg-subtle">
                 <span className="sr-only">{HISTORY_ACTION_LABELS[e.action]} · </span>
-                {dir.memberName(e.actorId)} · <span className="tnum font-mono text-[11.5px]">{formatDateTimeShort(e.at)}</span>
+                {dir.memberName(e.actorId)} · <span className="tnum font-mono text-[12px]">{formatDateTimeShort(e.at)}</span>
               </p>
             </div>
           </li>
@@ -59,7 +59,7 @@ export function HistoryTimeline({ entries, limit = 8, className }: { entries: Hi
           {showAll ? "Mostrar menos" : `Ver todas as ${sorted.length} alterações`}
         </Button>
       )}
-      <p className="mt-4 text-[11.5px] text-fg-subtle">
+      <p className="mt-4 text-[12px] text-fg-subtle">
         {isDemoMode
           ? "Histórico demonstrativo. A auditoria oficial será registrada pelo backend."
           : "Resumo das últimas alterações. O registro completo fica na Auditoria."}

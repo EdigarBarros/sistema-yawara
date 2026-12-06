@@ -35,7 +35,7 @@ function Board({ items, onOpen }: { items: ContentItem[]; onOpen: (id: string) =
           <section key={status} className="w-[250px] shrink-0 rounded-xl border border-line bg-sunken" aria-label={CONTENT_STATUS[status].label}>
             <header className="flex items-center justify-between border-b border-line px-3 py-2.5">
               <StatusBadge meta={CONTENT_STATUS[status]} />
-              <span className="font-mono text-[12px] text-fg-subtle">{col.length}</span>
+              <span className="count text-fg-subtle">{col.length}</span>
             </header>
             <ul className="space-y-2 p-2">
               {col.length === 0 && <li className="px-2 py-4 text-center text-[12px] text-fg-subtle">Vazio</li>}
@@ -43,11 +43,11 @@ function Board({ items, onOpen }: { items: ContentItem[]; onOpen: (id: string) =
                 <li key={c.id}>
                   <button type="button" onClick={() => onOpen(c.id)} className="w-full rounded-lg border border-line bg-surface p-3 text-left transition-colors hover:border-gold/40">
                     <p className="text-[13px] leading-snug font-semibold">{c.title}</p>
-                    <p className="mt-1 text-[11.5px] text-fg-subtle">
+                    <p className="mt-1 text-[12px] text-fg-subtle">
                       {CONTENT_TYPE_LABELS[c.type]}
                       {c.publishDate && ` · ${formatDate(c.publishDate)}`}
                     </p>
-                    <div className="mt-2.5 flex items-center gap-2 text-[11.5px] text-fg-muted">
+                    <div className="mt-2.5 flex items-center gap-2 text-[12px] text-fg-muted">
                       <MemberAvatar name={dir.memberName(c.responsibleId)} id={c.responsibleId} size={18} />
                       <span className="truncate">{dir.memberName(c.responsibleId)}</span>
                     </div>
@@ -97,7 +97,7 @@ function Calendar({ items, onOpen }: { items: ContentItem[]; onOpen: (id: string
       <div className="hidden overflow-hidden rounded-lg border border-line md:block">
         <div className="grid grid-cols-7 border-b border-line bg-sunken">
           {WEEKDAYS.map((w) => (
-            <div key={w} className="px-2 py-2 text-center text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">
+            <div key={w} className="px-2 py-2 text-center text-[12px] font-semibold tracking-wide text-fg-subtle uppercase">
               {w}
             </div>
           ))}
@@ -120,7 +120,7 @@ function Calendar({ items, onOpen }: { items: ContentItem[]; onOpen: (id: string
                             onClick={() => onOpen(c.id)}
                             title={c.title}
                             className={cn(
-                              "block w-full truncate rounded border-l-2 bg-surface-2 px-1.5 py-1 text-left text-[11.5px] hover:bg-surface-3",
+                              "block w-full truncate rounded border-l-2 bg-surface-2 px-1.5 py-1 text-left text-[12px] hover:bg-surface-3",
                               c.status === "published" ? "border-ok" : c.status === "approved" ? "border-gold" : c.status === "cancelled" ? "border-fg-subtle line-through opacity-60" : "border-info",
                             )}
                           >
@@ -128,7 +128,7 @@ function Calendar({ items, onOpen }: { items: ContentItem[]; onOpen: (id: string
                           </button>
                         </li>
                       ))}
-                      {list.length > 3 && <li className="px-1.5 text-[11px] text-fg-subtle">+{list.length - 3} mais</li>}
+                      {list.length > 3 && <li className="px-1.5 text-[12px] text-fg-subtle">+{list.length - 3} mais</li>}
                     </ul>
                   </>
                 )}

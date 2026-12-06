@@ -144,7 +144,7 @@ export function Calendar3D({ className }: { className?: string }) {
         <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
             <div>
-              <div className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-fg-subtle" aria-hidden>
+              <div className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-[12px] font-semibold text-fg-subtle" aria-hidden>
                 {WEEKDAYS.map((d, i) => (
                   <span key={i}>{d}</span>
                 ))}

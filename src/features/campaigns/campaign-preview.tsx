@@ -88,7 +88,7 @@ function PreviewBody({ campaign: c, sales: allSales }: { campaign: Campaign; sal
           <div className="anim-flip flex flex-wrap items-center gap-5 rounded-2xl border border-line bg-surface-2 p-4">
             <ProgressRing value={summary.sold} max={summary.total} size={104} stroke={9} color={CAMPAIGN_COLOR} label={`${summary.sold} de ${summary.total} vendidos`}>
               <span className="tnum block font-display text-[26px] font-extrabold">{Math.round((summary.sold / summary.total) * 100)}%</span>
-              <span className="mt-0.5 block text-[11px] text-fg-subtle">vendido</span>
+              <span className="mt-0.5 block text-[12px] text-fg-subtle">vendido</span>
             </ProgressRing>
             <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
               <Fig label="Vendidos" value={`${summary.sold}/${summary.total}`} />
@@ -162,7 +162,7 @@ function PreviewBody({ campaign: c, sales: allSales }: { campaign: Campaign; sal
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{s.buyer?.name ?? dir.memberName(s.sellerId)}</span>
-                    <span className="block truncate text-[11.5px] text-fg-subtle">
+                    <span className="block truncate text-[12px] text-fg-subtle">
                       {s.buyer ? `por ${dir.memberName(s.sellerId)} · ` : ""}
                       {formatRelative(s.createdAt)}
                     </span>
@@ -194,7 +194,7 @@ function PreviewBody({ campaign: c, sales: allSales }: { campaign: Campaign; sal
 function Fig({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11.5px] text-fg-subtle">{label}</dt>
+      <dt className="text-[12px] text-fg-subtle">{label}</dt>
       <dd className={cn("tnum truncate font-mono text-[15px] font-semibold", tone)}>{value}</dd>
     </div>
   );

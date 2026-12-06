@@ -63,7 +63,7 @@ export default function AvisosPage() {
                 >
                   <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl [&_svg]:size-5", p.urgent ? "bg-danger text-white" : "bg-gold text-gold-ink")}>{PENDING_ICONS[p.kind]}</span>
                   <span className="min-w-0 flex-1">
-                    <span className={cn("block text-[11px] font-bold tracking-[0.08em] uppercase", p.urgent ? "text-danger" : "text-gold-fg")}>{p.label}</span>
+                    <span className={cn("block text-[12px] font-bold tracking-[0.08em] uppercase", p.urgent ? "text-danger" : "text-gold-fg")}>{p.label}</span>
                     <span className="block truncate text-[15px] font-semibold">{p.title}</span>
                     <span className="block truncate text-[12.5px] text-fg-muted">{p.detail}</span>
                   </span>
@@ -107,7 +107,7 @@ export default function AvisosPage() {
                         {isUnread && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-gold" aria-label="Não lida" />}
                       </span>
                       <span className="mt-0.5 block text-[12.5px] leading-snug text-fg-muted">{n.body}</span>
-                      <span className="mt-1 block text-[11.5px] text-fg-subtle">{formatRelative(n.createdAt)}</span>
+                      <span className="mt-1 block text-[12px] text-fg-subtle">{formatRelative(n.createdAt)}</span>
                     </span>
                   </button>
                 </li>

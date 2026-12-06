@@ -25,7 +25,7 @@ export function UploadTray() {
           </div>
           <div className="mt-2 flex items-center gap-2.5">
             <Progress value={Math.round(item.progress * 100)} className="flex-1" label={`Envio de ${item.name}`} />
-            <span className="w-[86px] text-right font-mono text-[11px] text-fg-subtle">
+            <span className="w-[86px] text-right font-mono text-[12px] text-fg-subtle">
               {item.state === "uploading" ? `${Math.round(item.progress * 100)}%` : item.state === "verifying" ? "conferindo…" : item.state === "done" ? "enviado" : item.state === "cancelled" ? "cancelado" : "falhou"}
             </span>
           </div>
