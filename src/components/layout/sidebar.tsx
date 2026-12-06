@@ -11,6 +11,7 @@ import { USE_EMULATORS } from "@/services/firebase/app";
 import { NAV } from "./nav";
 import { useGlide } from "@/hooks/use-glide";
 import { BrandLockup } from "./brand";
+import { SideTip } from "@/components/ui/side-tip";
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -43,21 +44,22 @@ export function NavList({ collapsed }: { collapsed?: boolean }) {
               const active = isActive(pathname, item.href);
               const Icon = item.icon;
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  data-glide-active={active || undefined}
-                  title={collapsed ? item.label : undefined}
-                  className={cn(
-                    "relative flex h-[38px] items-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition-colors",
-                    collapsed && "justify-center px-0",
-                    active ? "text-fg" : "text-fg-muted hover:bg-surface hover:text-fg",
-                  )}
-                >
-                  <Icon className={cn("size-[18px] shrink-0", active && "text-gold")} aria-hidden />
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                </Link>
+                <SideTip key={item.href} label={item.label} enabled={!!collapsed}>
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    data-glide-active={active || undefined}
+                    aria-label={collapsed ? item.label : undefined}
+                    className={cn(
+                      "relative flex h-[38px] items-center gap-3 rounded-lg px-3 text-[13.5px] font-medium transition-colors",
+                      collapsed && "justify-center px-0",
+                      active ? "text-fg" : "text-fg-muted hover:bg-surface hover:text-fg",
+                    )}
+                  >
+                    <Icon className={cn("size-[18px] shrink-0", active && "text-gold")} aria-hidden />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                </SideTip>
               );
             })}
           </div>
@@ -116,18 +118,20 @@ export function Sidebar() {
       </div>
       <div className={cn("space-y-3 border-t border-line py-4", collapsed ? "px-2" : "px-4")}>
         <DemoFootnote collapsed={collapsed} />
-        <button
-          type="button"
-          onClick={toggle}
-          className={cn(
-            "flex h-8 w-full items-center gap-2 rounded-md text-[12.5px] text-fg-subtle hover:bg-surface hover:text-fg",
-            collapsed ? "justify-center" : "px-2",
-          )}
-          aria-label={collapsed ? "Expandir barra lateral" : "Recolher barra lateral"}
-        >
-          {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-          {!collapsed && "Recolher menu"}
-        </button>
+        <SideTip label="Expandir menu" enabled={!!collapsed}>
+          <button
+            type="button"
+            onClick={toggle}
+            className={cn(
+              "flex h-8 w-full items-center gap-2 rounded-md text-[12.5px] text-fg-subtle hover:bg-surface hover:text-fg",
+              collapsed ? "justify-center" : "px-2",
+            )}
+            aria-label={collapsed ? "Expandir barra lateral" : "Recolher barra lateral"}
+          >
+            {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+            {!collapsed && "Recolher menu"}
+          </button>
+        </SideTip>
       </div>
     </aside>
   );

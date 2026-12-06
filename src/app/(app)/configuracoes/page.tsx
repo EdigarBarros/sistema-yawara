@@ -31,7 +31,7 @@ import { changedInstitutionFields, INSTITUTION_FIELDS } from "./institution";
 const SECTIONS = [
   { key: "instituicao", label: "Dados institucionais", icon: Landmark },
   { key: "identidade", label: "Identidade visual", icon: Palette },
-  { key: "organizacao", label: "Cargos, departamentos e permissões", icon: ShieldCheck },
+  { key: "organizacao", label: "Cargos e permissões", icon: ShieldCheck },
   { key: "categorias-documentos", label: "Categorias de documentos", icon: FolderTree },
   { key: "categorias-financeiras", label: "Categorias financeiras", icon: Wallet },
   { key: "modulos", label: "Módulos", icon: LayoutGrid },
