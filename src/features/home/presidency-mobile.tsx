@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
-import { ArrowRight, CalendarDays, ChevronRight, ClipboardList, FolderOpen, LayoutGrid, Ticket, Wallet, type LucideIcon } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, ClipboardList, FolderOpen, LayoutGrid, Ticket, Trophy, Wallet, type LucideIcon } from "lucide-react";
 import { useAccess } from "@/hooks/use-access";
-import { useAllSales, useCampaigns, useDocuments, useFinanceEntries, useMeetings } from "@/hooks/use-data";
+import { useAllSales, useCampaigns, useDocuments, useFinanceEntries, useMeetings, useSportsTeams } from "@/hooks/use-data";
 import { useCountUp } from "@/hooks/use-count-up";
 import { summarize } from "@/lib/raffle";
 import { summarizeFinance } from "@/features/finance/utils";
@@ -13,6 +13,9 @@ import { isDemoMode } from "@/lib/mode";
 import { cn } from "@/lib/utils";
 import { useAgenda } from "@/features/agenda/use-agenda";
 import { PENDING_ICONS, usePending, type PendingItem } from "./pending";
+import { MoneyChart, Panorama } from "./presidency-desktop";
+import { Calendar3D } from "@/features/agenda/calendar-3d";
+import { TextSkeleton } from "@/components/ui/misc";
 
 const WEEKDAY = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 /** Quantos cartões de "Precisa de você" cabem na tela inicial; o resto fica em Avisos. */
@@ -66,16 +69,17 @@ export function RaffleTile({ className }: { className?: string }) {
           <Ticket className="size-5" strokeWidth={2.2} aria-hidden />
         </span>
         <span className="min-w-0">
-          <strong className="block font-display text-[24px] leading-none font-extrabold">Rifa</strong>
+          {/* Com rifa ativa, o nome dela é o título (evita "Rifa / Rifa Yawara"). */}
+          <strong className="block truncate font-display text-[24px] leading-none font-extrabold">{featured ? featured.name : "Rifa"}</strong>
           <span className="block truncate text-[13px] font-semibold opacity-80">
             {failed
               ? "Não foi possível carregar"
               : !campaignsQuery.data
-                ? "Carregando…"
+                ? <TextSkeleton className="w-28 opacity-50" />
                 : featured
                   ? active.length > 1
-                    ? `${featured.name} · +${active.length - 1} ${active.length === 2 ? "outra" : "outras"}`
-                    : featured.name
+                    ? `Rifa em andamento · +${active.length - 1} ${active.length === 2 ? "outra" : "outras"}`
+                    : "Rifa em andamento"
                   : canCreate
                     ? "Nenhuma rifa agora · toque para criar"
                     : "Nenhuma rifa em andamento"}
@@ -122,11 +126,11 @@ export interface TileProps {
   index: number;
 }
 
-export function Tile({ href, icon: Icon, color, title, info, badge, index }: TileProps) {
+export function Tile({ href, icon: Icon, color, title, info, badge, index, className }: TileProps & { className?: string }) {
   return (
     <Link
       href={href}
-      className="press anim-rise group relative flex min-h-[124px] flex-col justify-between rounded-[22px] border border-line bg-surface p-4 hover:border-line-strong"
+      className={cn("press anim-rise group relative flex min-h-[124px] flex-col justify-start rounded-[22px] border border-line bg-surface p-4 hover:border-line-strong", className)}
       style={delay(140 + index * 60)}
     >
       <span className="flex items-start justify-between">
@@ -144,7 +148,8 @@ export function Tile({ href, icon: Icon, color, title, info, badge, index }: Til
       </span>
       <span className="mt-3 block min-w-0">
         <strong className="block text-[17px] leading-tight font-semibold">{title}</strong>
-        <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-fg-muted">{info}</span>
+        {/* Altura fixa de 2 linhas: os títulos dos atalhos ficam alinhados lado a lado. */}
+        <span className="mt-0.5 line-clamp-2 min-h-[2.75em] text-[13px] leading-snug text-fg-muted">{info}</span>
       </span>
     </Link>
   );
@@ -155,7 +160,7 @@ function MoneyInfo() {
   const s = summarizeFinance(data ?? []);
   const balance = useCountUp(data ? s.balance : 0);
   if (isError) return <>Não foi possível carregar</>;
-  if (!data) return <>Carregando…</>;
+  if (!data) return <TextSkeleton />;
   return (
     <>
       <b className="font-semibold text-fg tnum">{formatMoneyCompact(balance)}</b> {isDemoMode ? "no caixa (demo)" : "no caixa"}
@@ -168,7 +173,7 @@ function AgendaInfo() {
   const today = todayDateOnly();
   const next = items.find((i) => i.date >= today);
   if (error) return <>Agenda indisponível</>;
-  if (loading) return <>Carregando…</>;
+  if (loading) return <TextSkeleton className="w-28" />;
   if (!next) return <>Nada marcado</>;
   const day = next.date === today ? "hoje" : WEEKDAY[parseDateOnly(next.date).getUTCDay()];
   return (
@@ -210,34 +215,109 @@ export function useActionTiles() {
   tiles.push({ href: "/agenda", icon: CalendarDays, color: "#9b8cf2", title: "Agenda", info: <AgendaInfo /> });
   if (has("documents")) tiles.push({ href: "/documentos", icon: FolderOpen, color: "#3fcf8e", title: "Documentos", info: <DocumentsInfo /> });
   if (has("meetings")) tiles.push({ href: "/secretaria", icon: ClipboardList, color: "#8fb0ec", title: "Reuniões e atas", info: <MeetingsInfo toApprove={toApprove} />, badge: toApprove });
+  if (has("sports")) tiles.push({ href: "/esportes", icon: Trophy, color: "#f07a5a", title: "Esportes", info: <SportsInfo /> });
   return tiles;
 }
 
-function ActionGrid() {
-  const tiles = useActionTiles();
+function SportsInfo() {
+  const { data, isError } = useSportsTeams();
+  const today = todayDateOnly();
+  if (isError || !data) return <>Jogos e treinos</>;
+  const next = data
+    .filter((t) => t.status === "active")
+    .flatMap((t) => t.matches.filter((m) => m.status === "scheduled" && m.date >= today).map((m) => ({ t, m })))
+    .sort((a, b) => a.m.date.localeCompare(b.m.date))[0];
+  if (!next) return <>Nenhum jogo marcado</>;
+  return (
+    <>
+      <b className="font-semibold text-fg">{next.m.date === today ? "hoje" : WEEKDAY[parseDateOnly(next.m.date).getUTCDay()]}</b> · {next.t.name} × {next.m.opponent}
+    </>
+  );
+}
+
+function ActionGrid({ withoutMoney }: { withoutMoney?: boolean }) {
+  // Com o caixa já no topo, o botão "Dinheiro" sairia repetido.
+  const tiles = useActionTiles().filter((t) => !(withoutMoney && t.href === "/financeiro"));
   return (
     <div className="grid grid-cols-2 gap-3">
       {tiles.map((t, i) => (
-        <Tile key={t.href} {...t} index={i} />
+        <Tile key={t.href} {...t} index={i} className={tiles.length % 2 === 1 && i === tiles.length - 1 ? "col-span-2" : undefined} />
       ))}
-      <Link
-        href="/mais"
-        className={cn(
-          "press anim-rise group flex min-h-[64px] items-center gap-3 rounded-[22px] border border-dashed border-line-strong px-4 text-fg-muted hover:text-fg",
-          tiles.length % 2 === 0 ? "col-span-2" : "col-span-1 min-h-[124px] flex-col items-start justify-between py-4",
-        )}
-        style={delay(140 + tiles.length * 60)}
+    </div>
+  );
+}
+
+/* ------------------------------ Caixa no topo ------------------------------ */
+
+/** Resumo do caixa logo abaixo da saudação (presidência e financeiro). */
+function CashStrip() {
+  const { data, isError } = useFinanceEntries();
+  const s = summarizeFinance(data ?? []);
+  if (isError) return null;
+  return (
+    <Link
+      href="/financeiro"
+      className="press anim-rise flex items-center gap-3 rounded-[20px] border border-[#5b86d9]/35 bg-gradient-to-br from-[#173a7a] to-[#0c1d4a] px-4 py-3 text-[#e9edf8]"
+      style={delay(40)}
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-[13px] bg-[#5b86d9] text-[#06102e]">
+        <Wallet className="size-5" strokeWidth={2.2} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[12px] font-semibold text-[#a9c3f2]">{isDemoMode ? "Caixa agora (demo)" : "Caixa agora"}</span>
+        <strong className="block font-display text-[22px] leading-tight font-extrabold tnum">{data ? formatMoneyCompact(s.balance) : <TextSkeleton className="w-24 opacity-40" />}</strong>
+      </span>
+      {data && (s.receivable > 0 || s.payable > 0) && (
+        <span className="shrink-0 text-right text-[12.5px] leading-snug text-[#c9d6f2] tnum">
+          {s.receivable > 0 && <span className="block">+{formatMoneyCompact(s.receivable)} a receber</span>}
+          {s.payable > 0 && <span className="block">−{formatMoneyCompact(s.payable)} a pagar</span>}
+        </span>
+      )}
+      <ChevronRight className="size-5 shrink-0 text-[#a9c3f2]" aria-hidden />
+    </Link>
+  );
+}
+
+/* ------------------------------ Painel completo ------------------------------ */
+
+/**
+ * O que o computador mostra a mais (panorama das áreas, gráfico do dinheiro e o
+ * mês), recolhido no fim da Início. Só monta quando a pessoa abre.
+ */
+function FullPanel() {
+  const access = useAccess();
+  const [open, setOpen] = useState(false);
+  const hasFinance = access.canModule("finance") && access.can("finance.view");
+  return (
+    <section aria-label="Painel completo" className="flex flex-col gap-6">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="press group flex min-h-[64px] items-center gap-3 rounded-[22px] border border-dashed border-line-strong px-4 text-left text-fg-muted hover:text-fg"
       >
         <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-surface-2 text-fg">
           <LayoutGrid className="size-[22px]" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <strong className="block text-[17px] leading-tight font-semibold text-fg">Ver tudo</strong>
-          <span className="block truncate text-[13px]">Todas as áreas da Atlética</span>
+          <strong className="block text-[17px] leading-tight font-semibold text-fg">{open ? "Recolher painel completo" : "Ver painel completo"}</strong>
+          <span className="block truncate text-[13px]">Panorama das áreas, dinheiro do semestre e o mês</span>
         </span>
-        {tiles.length % 2 === 0 && <ChevronRight className="size-5 shrink-0 transition-transform group-active:translate-x-1" aria-hidden />}
-      </Link>
-    </div>
+        <ChevronDown className={cn("size-5 shrink-0 transition-transform duration-300", open && "rotate-180")} aria-hidden />
+      </button>
+      {open && (
+        <div className="flex flex-col gap-8">
+          <Panorama />
+          {hasFinance && <MoneyChart />}
+          <section aria-labelledby="mes-celular">
+            <h2 id="mes-celular" className="mb-3 font-display text-[22px] leading-none font-bold">
+              O mês na Atlética
+            </h2>
+            <Calendar3D />
+          </section>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -263,7 +343,7 @@ function PendingCard({ item, index }: { item: PendingItem; index: number }) {
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn("block text-[11px] font-bold tracking-[0.08em] uppercase", item.urgent ? "text-danger" : "text-gold-fg")}>{item.label}</span>
+          <span className={cn("block text-[12px] font-bold tracking-[0.08em] uppercase", item.urgent ? "text-danger" : "text-gold-fg")}>{item.label}</span>
           <span className="block text-[15.5px] leading-snug font-semibold">{item.title}</span>
           <span className="block truncate text-[13px] text-fg-muted">{item.detail}</span>
           <span className={cn("mt-2 inline-flex items-center gap-1 text-[13.5px] font-bold", item.urgent ? "text-danger" : "text-gold-fg")}>
@@ -309,7 +389,7 @@ export function PendingSection({ limit = PENDING_LIMIT, className }: { limit?: n
           )}
         </h2>
         {items.length > limit && (
-          <Link href="/avisos" className="inline-flex shrink-0 items-center gap-1 text-[13.5px] font-semibold text-gold-fg">
+          <Link href="/avisos" className="-my-2.5 inline-flex shrink-0 items-center gap-1 py-2.5 text-[13.5px] font-semibold text-gold-fg">
             Ver todos <ArrowRight className="size-4" aria-hidden />
           </Link>
         )}
@@ -350,6 +430,7 @@ export function PendingSection({ limit = PENDING_LIMIT, className }: { limit?: n
 export function PresidencyMobileHome() {
   const access = useAccess();
   if (!access.user) return null;
+  const hasFinance = access.canModule("finance") && access.can("finance.view");
   return (
     <div className="mx-auto flex max-w-[560px] flex-col gap-7">
       <header className="anim-rise">
@@ -360,12 +441,17 @@ export function PresidencyMobileHome() {
         <p className="mt-1.5 text-[14px] text-fg-muted">{access.role?.name} · o que você quer fazer hoje?</p>
       </header>
 
+      {/* Gestão primeiro: o caixa e o que espera uma decisão; os atalhos vêm depois. */}
+      {hasFinance && <CashStrip />}
+
+      <PendingSection limit={3} />
+
       <section aria-label="O que você quer fazer?" className="flex flex-col gap-3">
         {access.canModule("campaigns") && <RaffleTile />}
-        <ActionGrid />
+        <ActionGrid withoutMoney={hasFinance} />
       </section>
 
-      <PendingSection />
+      <FullPanel />
     </div>
   );
 }

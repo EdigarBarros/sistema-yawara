@@ -5,12 +5,13 @@ import { z } from "zod";
 import { MODULE_MAP } from "@/lib/modules";
 import type { DocumentCategory, FinanceCategory, InstitutionSettings, ModuleKey, SystemSettings } from "@/types";
 import { db } from "../core/admin";
-import { loadSettings, requirePermission } from "../core/actor";
-import { auditInTx } from "../core/audit";
-import { mutation, query } from "../core/dispatch";
+import { loadSettings, requireModuleEnabled, requirePermission } from "../core/actor";
+import { auditDirect, auditInTx } from "../core/audit";
+import { loadActorOutsideTx, mutation, query } from "../core/dispatch";
 import { fail } from "../core/errors";
-import { createUploadTicket, FILE_CHUNK_BYTES, UPLOAD_RULES, writeUploadChunk, type UploadPurpose } from "../core/files";
+import { createUploadTicket, DRIVE_CHUNK_BYTES, FILE_CHUNK_BYTES, readDriveFile, storesInDrive, UPLOAD_RULES, writeUploadChunk, type UploadPurpose } from "../core/files";
 import { requireDoc, toDTO } from "../core/records";
+import { completeDriveConnection, consumeDriveState, driveAuthUrl, driveRedirectUri, driveStatus } from "../core/drive";
 
 const MODULE_KEYS = Object.keys(MODULE_MAP) as [ModuleKey, ...ModuleKey[]];
 const categoryName = z.string().trim().min(2, "Informe um nome com pelo menos 2 caracteres.").max(80, "O nome da categoria pode ter no máximo 80 caracteres.");
@@ -53,7 +54,67 @@ async function presentSettings(): Promise<SystemSettings> {
   return (await db.doc("settings/system").get()).data() as SystemSettings;
 }
 
+/**
+ * "Ver como": coleções com público por registro e o módulo de cada uma (as
+ * mesmas que o navegador lê com listVisible/getVisible).
+ */
+const VIEW_AS_COLLECTIONS = {
+  campaigns: "campaigns",
+  events: "events",
+  documents: "documents",
+  meetings: "meetings",
+  contents: "marketing",
+  projects: "extension",
+  sportsTeams: "sports",
+} as const satisfies Record<string, ModuleKey>;
+
+const VIEW_AS_LIST_LIMIT = 500;
+
+const viewAsReadSchema = z.strictObject({
+  collection: z.enum(Object.keys(VIEW_AS_COLLECTIONS) as [keyof typeof VIEW_AS_COLLECTIONS, ...(keyof typeof VIEW_AS_COLLECTIONS)[]], { error: "Coleção inválida." }),
+  id: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,128}$/, "Identificador inválido.")
+    .optional(),
+});
+
 export const systemActions = {
+  /**
+   * Leitura no "ver como" da conta de suporte. No navegador, as regras do
+   * Firestore comparam o público do registro com os marcadores de quem está
+   * logado (o suporte), não com os da pessoa vista; nos módulos sem permissão
+   * "admin" (reuniões, marketing, extensão) a leitura seria recusada.
+   * Aqui vale exatamente a regra `visible()` (firestore.rules), aplicada à
+   * pessoa vista: módulo ativo + `<módulo>.view` + (`<módulo>.admin` ou
+   * público compatível). Só com actAs (loadActor confere que é o suporte).
+   */
+  viewAsRead: query({
+    module: "system",
+    schema: viewAsReadSchema,
+    async run(actor, input) {
+      actor = actor!;
+      if (!actor.onBehalfBy) fail("forbidden", "Esta leitura só existe no “ver como” da conta de suporte.");
+      const moduleKey = VIEW_AS_COLLECTIONS[input.collection];
+      await db.runTransaction((tx) => requireModuleEnabled(tx, moduleKey), { readOnly: true });
+      if (!actor.can(`${moduleKey}.view`)) fail("forbidden", "Este módulo não está disponível para o perfil desta pessoa.");
+      const isAdmin = actor.can(`${moduleKey}.admin`);
+      const tokens = actor.tokens.slice(0, 30);
+      if (input.id) {
+        const snap = await db.doc(`${input.collection}/${input.id}`).get();
+        const readers = (snap.data()?.readers ?? []) as string[];
+        if (!snap.exists || (!isAdmin && !readers.some((r) => tokens.includes(r)))) {
+          fail("forbidden", "Este registro não está disponível para o perfil desta pessoa.");
+        }
+        return { items: [toDTO<Record<string, unknown>>(snap)] };
+      }
+      if (!isAdmin && tokens.length === 0) return { items: [] };
+      let q = db.collection(input.collection) as FirebaseFirestore.Query;
+      if (!isAdmin) q = q.where("readers", "array-contains-any", tokens);
+      const snap = await q.orderBy("updatedAt", "desc").limit(VIEW_AS_LIST_LIMIT).get();
+      return { items: snap.docs.map((d) => toDTO<Record<string, unknown>>(d)) };
+    },
+  }),
+
   updateInstitution: mutation({
     module: "system",
     schema: institution,
@@ -69,7 +130,7 @@ export const systemActions = {
       tx.update(db.doc("settings/system"), Object.fromEntries(changed.map((k) => [`institution.${k}`, input[k]])));
       auditInTx(
         tx,
-        { uid: actor.uid, name: actor.name },
+        actor,
         {
           action: "settings.updateInstitution",
           module: "settings",
@@ -97,7 +158,7 @@ export const systemActions = {
       tx.update(db.doc("settings/system"), { [`modules.${input.module}`]: input.enabled });
       auditInTx(
         tx,
-        { uid: actor.uid, name: actor.name },
+        actor,
         {
           action: "settings.setModuleEnabled",
           module: "settings",
@@ -123,7 +184,7 @@ export const systemActions = {
       if (all.docs.some((d) => String(d.data().name).toLowerCase() === input.name.toLowerCase())) fail("conflict", "Essa categoria já existe.");
       const ref = db.collection("documentCategories").doc();
       tx.create(ref, { name: input.name, createdAt: ctx.now, createdBy: actor.uid });
-      auditInTx(tx, { uid: actor.uid, name: actor.name }, { action: "settings.createDocumentCategory", module: "settings", resourceType: "documentCategory", resourceId: ref.id, summary: `Categoria de documento criada: ${input.name}` }, ctx.requestId, ctx.now);
+      auditInTx(tx, actor, { action: "settings.createDocumentCategory", module: "settings", resourceType: "documentCategory", resourceId: ref.id, summary: `Categoria de documento criada: ${input.name}` }, ctx.requestId, ctx.now);
       return { id: ref.id };
     },
     async present(r) {
@@ -139,11 +200,42 @@ export const systemActions = {
       requirePermission(actor, "settings.edit", "Seu perfil não pode alterar categorias.");
       const snap = requireDoc(await tx.get(db.doc(`documentCategories/${input.id}`)), "Categoria");
       tx.update(snap.ref, { name: input.name, updatedAt: ctx.now, updatedBy: actor.uid });
-      auditInTx(tx, { uid: actor.uid, name: actor.name }, { action: "settings.renameDocumentCategory", module: "settings", resourceType: "documentCategory", resourceId: input.id, summary: `Categoria renomeada para ${input.name}` }, ctx.requestId, ctx.now);
+      auditInTx(tx, actor, { action: "settings.renameDocumentCategory", module: "settings", resourceType: "documentCategory", resourceId: input.id, summary: `Categoria renomeada para ${input.name}` }, ctx.requestId, ctx.now);
       return { id: input.id };
     },
     async present(r) {
       return toDTO<DocumentCategory>(await db.doc(`documentCategories/${r.id}`).get());
+    },
+  }),
+
+  deleteDocumentCategory: mutation({
+    module: "system",
+    schema: z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, "Categoria inválida.") }),
+    async run(tx, actor, input, ctx) {
+      actor = actor!;
+      requirePermission(actor, "settings.edit", "Seu perfil não pode alterar categorias.");
+      const snap = requireDoc(await tx.get(db.doc(`documentCategories/${input.id}`)), "Categoria");
+      const name = String(snap.data()!.name ?? "");
+      // Conta todos os documentos da categoria (inclusive arquivados e os que a pessoa não vê).
+      const [docs, folders] = await Promise.all([
+        tx.get(db.collection("documents").where("categoryId", "==", input.id).count()),
+        tx.get(db.collection("documentFolders").where("categoryId", "==", input.id)),
+      ]);
+      const inUse = docs.data().count;
+      if (inUse > 0) {
+        fail("conflict", `Esta categoria tem ${inUse} documento${inUse > 1 ? "s" : ""} (contando os arquivados). Mude a categoria deles antes de apagá-la.`);
+      }
+      tx.delete(snap.ref);
+      // Sem documentos na categoria, as pastas dela estão vazias: saem junto.
+      for (const f of folders.docs) tx.delete(f.ref);
+      auditInTx(
+        tx,
+        { uid: actor.uid, name: actor.name },
+        { action: "settings.deleteDocumentCategory", module: "settings", resourceType: "documentCategory", resourceId: input.id, summary: `Categoria de documento apagada: ${name}`, details: { folders: folders.size } },
+        ctx.requestId,
+        ctx.now,
+      );
+      return { id: input.id };
     },
   }),
 
@@ -157,7 +249,7 @@ export const systemActions = {
       if (all.docs.some((d) => d.data().type === input.type && String(d.data().name).toLowerCase() === input.name.toLowerCase())) fail("conflict", "Essa categoria já existe.");
       const ref = db.collection("financeCategories").doc();
       tx.create(ref, { name: input.name, type: input.type, createdAt: ctx.now, createdBy: actor.uid });
-      auditInTx(tx, { uid: actor.uid, name: actor.name }, { action: "settings.createFinanceCategory", module: "settings", resourceType: "financeCategory", resourceId: ref.id, summary: `Categoria financeira criada: ${input.name}` }, ctx.requestId, ctx.now);
+      auditInTx(tx, actor, { action: "settings.createFinanceCategory", module: "settings", resourceType: "financeCategory", resourceId: ref.id, summary: `Categoria financeira criada: ${input.name}` }, ctx.requestId, ctx.now);
       return { id: ref.id };
     },
     async present(r) {
@@ -173,7 +265,7 @@ export const systemActions = {
       requirePermission(actor, "settings.edit", "Seu perfil não pode alterar categorias.");
       const snap = requireDoc(await tx.get(db.doc(`financeCategories/${input.id}`)), "Categoria");
       tx.update(snap.ref, { name: input.name, updatedAt: ctx.now, updatedBy: actor.uid });
-      auditInTx(tx, { uid: actor.uid, name: actor.name }, { action: "settings.renameFinanceCategory", module: "settings", resourceType: "financeCategory", resourceId: input.id, summary: `Categoria financeira renomeada para ${input.name}` }, ctx.requestId, ctx.now);
+      auditInTx(tx, actor, { action: "settings.renameFinanceCategory", module: "settings", resourceType: "financeCategory", resourceId: input.id, summary: `Categoria financeira renomeada para ${input.name}` }, ctx.requestId, ctx.now);
       return { id: input.id };
     },
     async present(r) {
@@ -224,11 +316,75 @@ export const systemActions = {
       data: z
         .string()
         .min(4)
-        .max(Math.ceil(FILE_CHUNK_BYTES / 3) * 4)
+        .max(Math.ceil(Math.max(FILE_CHUNK_BYTES, DRIVE_CHUNK_BYTES) / 3) * 4)
         .regex(/^[A-Za-z0-9+/]+={0,2}$/, "Pedaço do arquivo inválido."),
     }),
     async run(actor, input) {
       return writeUploadChunk(actor!, input);
     },
   }),
+
+  /**
+   * Implantação gratuita com arquivos no Google Drive: devolve um pedaço
+   * (base64) de um arquivo anexado a um registro que a pessoa pode ver.
+   */
+  /** Situação da conexão com o Google Drive da Atlética (sem segredos). */
+  driveStatus: query({
+    module: "system",
+    schema: z.object({}),
+    async run(actor) {
+      requirePermission(actor!, "settings.admin", "Somente quem administra as configurações pode ver a conexão com o Google Drive.");
+      return driveStatus();
+    },
+  }),
+
+  /** Começa a conexão com o Google Drive: devolve o endereço de autorização do Google. */
+  driveConnectUrl: query({
+    module: "system",
+    schema: z.object({}),
+    async run(actor) {
+      requirePermission(actor!, "settings.admin", "Somente quem administra as configurações pode conectar o Google Drive.");
+      return { url: await driveAuthUrl(actor!.uid, driveRedirectUri()) };
+    },
+  }),
+
+  readFile: query({
+    module: "system",
+    schema: z.object({
+      uploadId: z.string().regex(/^[a-f0-9]{32}$/),
+      index: z.number().int().min(0).max(200),
+    }),
+    async run(actor, input) {
+      if (!storesInDrive()) fail("unavailable", "A leitura de arquivos pelo servidor não está ativa nesta instalação.");
+      return readDriveFile(actor!, input);
+    },
+  }),
 };
+
+/**
+ * Retorno do Google depois de "Conectar Google Drive" (rota /api/drive/callback).
+ * O `state` de uso único identifica quem iniciou; a permissão é conferida de
+ * novo aqui. Devolve o resultado para a tela de Configurações, sem segredos.
+ */
+export async function finishDriveConnection(params: { code?: string | null; state?: string | null; error?: string | null }) {
+  const uid = params.state ? await consumeDriveState(params.state) : null;
+  if (!uid) return "invalid" as const;
+  if (params.error || !params.code) return "denied" as const;
+  let actor;
+  try {
+    actor = await loadActorOutsideTx(uid);
+  } catch {
+    return "forbidden" as const;
+  }
+  if (!actor.can("settings.admin")) return "forbidden" as const;
+  try {
+    await completeDriveConnection(params.code, driveRedirectUri(), actor);
+  } catch {
+    return "error" as const;
+  }
+  await auditDirect(
+    actor,
+    { action: "settings.connectDrive", module: "settings", resourceType: "settings", resourceId: "drive", summary: "Google Drive da Atlética conectado para guardar os arquivos" },
+  );
+  return "ok" as const;
+}

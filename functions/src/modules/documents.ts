@@ -30,6 +30,15 @@
  *    não foi validada); quem valida mantém o documento vigente.
  *  - Arquivar/restaurar: `canArchiveDocument` (criador ou documents.archive).
  *    Arquivar não apaga nada (nem arquivos).
+ *  - Excluir de vez (remove): só o Suporte do sistema. Apaga o documento, a
+ *    entrada de busca e, depois da confirmação, os arquivos de todas as
+ *    versões (Storage ou pedaços no banco). Não tem volta.
+ *  - Pastas (`documentFolders/{id}`): só organizam a categoria. Criar:
+ *    documents.create. Renomear/apagar: `canManageDocumentFolder` (quem criou
+ *    ou documents.admin). Apagar só pasta vazia (sem subpastas e sem nenhum
+ *    documento, contando os arquivados e os que a pessoa não vê). A pasta de
+ *    um documento precisa ser da mesma categoria dele; mudar a categoria sem
+ *    informar pasta leva o documento para a raiz da nova categoria.
  *  - Categoria, departamento, público e vínculos (evento, reunião, projeto)
  *    precisam existir; vínculos precisam estar visíveis para quem os faz.
  *
@@ -41,12 +50,14 @@ import type { DocumentReference, DocumentSnapshot, Transaction } from "firebase-
 import { z } from "zod";
 import { documentDoc } from "@/lib/firestore-model";
 import { AUDIENCE_SCOPE_LABELS, DOCUMENT_STATUS } from "@/lib/labels";
-import { canArchiveDocument, canEditDocument, canMarkDocumentCurrent, canSeeDocument, canSeeEvent, canSeeMeeting, canSeeProject } from "@/lib/policies";
+import { checkFolderName, MAX_FOLDER_DEPTH } from "@/lib/document-folders";
+import { canArchiveDocument, canEditDocument, canManageDocumentFolder, canMarkDocumentCurrent, canSeeDocument, canSeeEvent, canSeeMeeting, canSeeProject } from "@/lib/policies";
 import { documentReaders } from "@/lib/record-readers";
 import type {
   AtleticaEvent,
   Audience,
   AudienceScope,
+  DocumentFolder,
   DocumentLinks,
   DocumentStatus,
   DocumentVersion,
@@ -57,16 +68,16 @@ import type {
   InstitutionalDocument,
   Meeting,
 } from "@/types";
-import { db } from "../core/admin";
-import { requireModuleEnabled, requirePermission, type Actor } from "../core/actor";
+import { bucket, db } from "../core/admin";
+import { requireModuleEnabled, requirePermission, requireSupport, type Actor } from "../core/actor";
 import { auditInTx } from "../core/audit";
 import { alreadyCompleted, mutation, type RunContext } from "../core/dispatch";
 import { fail } from "../core/errors";
-import { fileLinkSchema, markAttached, ONE_FILE_SOURCE, resolveFile } from "../core/files";
+import { deleteChunks, fileLinkSchema, markAttached, ONE_FILE_SOURCE, resolveFile } from "../core/files";
 import { appendHistory, historyEntry } from "../core/history";
 import { notify } from "../core/notify";
 import { requireDoc, toDTO } from "../core/records";
-import { indexRecord, searchEntryFor } from "../core/search-index";
+import { indexRecord, searchEntryFor, unindexRecord } from "../core/search-index";
 
 /* ------------------------------- limites -------------------------------- */
 
@@ -112,6 +123,8 @@ const documentFields = {
     .max(200, "O nome do documento pode ter no máximo 200 caracteres."),
   description: z.string({ error: "Descrição inválida." }).trim().max(1000, "A descrição pode ter no máximo 1.000 caracteres."),
   categoryId: z.string({ error: "Escolha a categoria." }).regex(/^[A-Za-z0-9_-]{1,128}$/, "Escolha a categoria."),
+  /** Pasta da categoria; vazio ou `null` = raiz da categoria. */
+  folderId: z.union([docId, z.literal("")]).nullish(),
   departmentId: z.string({ error: "Escolha o departamento." }).regex(/^[A-Za-z0-9_-]{1,128}$/, "Escolha o departamento."),
   status: z.enum(EDITABLE_STATUSES, { error: "Situação inválida." }),
   /** Substitui todos os vínculos (como no serviço de demonstração); `null` remove os vínculos. */
@@ -119,7 +132,7 @@ const documentFields = {
 };
 
 /** Campos editáveis (os nomes entram na auditoria; os valores, não). */
-const DOCUMENT_FIELDS = ["name", "description", "categoryId", "departmentId", "status", "links"] as const;
+const DOCUMENT_FIELDS = ["name", "description", "categoryId", "folderId", "departmentId", "status", "links"] as const;
 
 const createSchema = strict({
   input: strict({
@@ -144,6 +157,17 @@ const addVersionSchema = strict({
   .refine((v) => !(v.uploadId && v.link), ONE_FILE_SOURCE)
   .refine((v) => !!(v.uploadId || v.link), "Envie o arquivo da nova versão (ou informe o link).");
 const idSchema = strict({ id: docId });
+
+const folderNameSchema = z.string({ error: "Informe o nome da pasta." }).transform((raw, ctx) => {
+  const r = checkFolderName(raw);
+  if ("error" in r) {
+    ctx.addIssue({ code: "custom", message: r.error });
+    return z.NEVER;
+  }
+  return r.name;
+});
+const createFolderSchema = strict({ name: folderNameSchema, categoryId: docId, parentId: z.union([docId, z.literal("")]).nullish() });
+const renameFolderSchema = strict({ id: docId, name: folderNameSchema });
 
 /* ------------------------------- auxiliares ------------------------------ */
 
@@ -225,6 +249,39 @@ function assertCategory(snap: DocumentSnapshot) {
 
 function categoryName(snap: DocumentSnapshot | null): string | undefined {
   return snap?.exists ? (snap.data()!.name as string | undefined) : undefined;
+}
+
+async function readFolder(tx: Transaction, folderId: string | null | undefined) {
+  return folderId ? tx.get(db.doc(`documentFolders/${folderId}`)) : null;
+}
+
+/** A pasta precisa existir e ser da categoria do documento. */
+function assertFolder(snap: DocumentSnapshot | null, categoryId: string) {
+  if (!snap) return;
+  if (!snap.exists) fail("invalid", "A pasta escolhida não existe mais. Atualize a página e escolha outra.");
+  if (snap.data()!.categoryId !== categoryId) fail("invalid", "A pasta escolhida é de outra categoria.");
+}
+
+function folderFromSnap(snap: DocumentSnapshot): DocumentFolder {
+  const f = toDTO<DocumentFolder>(snap);
+  return { ...f, parentId: f.parentId ?? null };
+}
+
+/** Nome repetido no mesmo lugar (mesma categoria e mesma pasta-mãe)? */
+async function folderNameTakenInTx(tx: Transaction, categoryId: string, parentId: string | null, name: string, exceptId?: string) {
+  const siblings = await tx.get(db.collection("documentFolders").where("categoryId", "==", categoryId));
+  const key = name.toLocaleLowerCase("pt-BR");
+  return siblings.docs.some((d) => d.id !== exceptId && (d.data().parentId ?? null) === parentId && String(d.data().name).toLocaleLowerCase("pt-BR") === key);
+}
+
+function auditFolder(tx: Transaction, actor: Actor, ctx: RunContext, action: string, folderId: string, summary: string, details?: Record<string, string | number | boolean | null>) {
+  auditInTx(
+    tx,
+    { uid: actor.uid, name: actor.name },
+    { action: `documents.${action}`, module: "documents", resourceType: "documentFolder", resourceId: folderId, summary, details },
+    ctx.requestId,
+    ctx.now,
+  );
 }
 
 async function readDepartment(tx: Transaction, departmentId: string) {
@@ -313,7 +370,7 @@ function writeDocument(tx: Transaction, ref: DocumentReference, doc: Institution
 function audit(tx: Transaction, actor: Actor, ctx: RunContext, action: string, docIdValue: string, summary: string, details?: Record<string, string | number | boolean | null>) {
   auditInTx(
     tx,
-    { uid: actor.uid, name: actor.name },
+    actor,
     { action: `documents.${action}`, module: "documents", resourceType: "document", resourceId: docIdValue, summary, details },
     ctx.requestId,
     ctx.now,
@@ -378,15 +435,15 @@ export const documentsActions = {
     async prepare(actor, { uploadId, link }, ctx): Promise<CreatePrepared> {
       // Conferência antecipada (repetida dentro da transação) para não mover arquivos à toa.
       requirePermission(actor, "documents.create", "Seu perfil não pode adicionar documentos.");
-      const id = newDocumentId(actor.uid, ctx.requestId);
-      if ((!uploadId && !link) || (await alreadyCompleted(actor.uid, ctx.requestId))) return { docId: id, file: null };
+      const id = newDocumentId(actor.authUid, ctx.requestId);
+      if ((!uploadId && !link) || (await alreadyCompleted(actor.authUid, ctx.requestId))) return { docId: id, file: null };
       const file = await resolveFile(actor, { uploadId, link }, "document", `documents/${id}/v1`, ctx);
       return { docId: id, file };
     },
     async run(tx, actor, { input, uploadId, link }, ctx, prepared): Promise<DocumentRefResult> {
       actor = actor!;
       requirePermission(actor, "documents.create", "Seu perfil não pode adicionar documentos.");
-      const id = newDocumentId(actor.uid, ctx.requestId);
+      const id = newDocumentId(actor.authUid, ctx.requestId);
       if (prepared.docId !== id) fail("conflict", "Requisição inconsistente. Atualize a página e tente novamente.");
       if ((uploadId || link) && !prepared.file) fail("conflict", "O arquivo enviado não pôde ser anexado. Envie o arquivo novamente.");
       const access = sanitizeAudience(input.access);
@@ -395,9 +452,10 @@ export const documentsActions = {
       // Leituras
       await requireModuleEnabled(tx, "documents");
       const ref = db.doc(`documents/${id}`);
-      const [existing, catSnap, depSnap, audienceSnaps, linkSnaps] = await Promise.all([
+      const [existing, catSnap, folderSnap, depSnap, audienceSnaps, linkSnaps] = await Promise.all([
         tx.get(ref),
         readCategory(tx, input.categoryId),
+        readFolder(tx, input.folderId),
         readDepartment(tx, input.departmentId),
         readAudienceRefs(tx, access),
         readLinks(tx, links),
@@ -406,6 +464,7 @@ export const documentsActions = {
       // Regras
       if (existing.exists) fail("conflict", "Este documento já foi registrado. Atualize a página.");
       assertCategory(catSnap);
+      assertFolder(folderSnap, input.categoryId);
       assertDepartment(depSnap);
       assertAudienceRefs(audienceSnaps);
       assertLinks(actor, linkSnaps);
@@ -417,6 +476,7 @@ export const documentsActions = {
         name: input.name,
         description: input.description,
         categoryId: input.categoryId,
+        folderId: input.folderId || null,
         departmentId: input.departmentId,
         access,
         // Quem cria pode marcar como vigente (mesma regra do serviço de demonstração).
@@ -463,14 +523,20 @@ export const documentsActions = {
       const nextCategoryId = input.categoryId ?? current.categoryId;
       const depChanged = input.departmentId !== undefined && input.departmentId !== current.departmentId;
       const links = input.links !== undefined ? cleanLinks(input.links) : current.links;
-      const [catSnap, depSnap, linkSnaps] = await Promise.all([
+      // Mudou de categoria sem informar pasta: vai para a raiz da nova categoria.
+      const nextFolderId =
+        input.folderId !== undefined ? input.folderId || null : nextCategoryId === current.categoryId ? (current.folderId ?? null) : null;
+      const folderChanged = nextFolderId !== (current.folderId ?? null);
+      const [catSnap, folderSnap, depSnap, linkSnaps] = await Promise.all([
         readCategory(tx, nextCategoryId),
+        folderChanged ? readFolder(tx, nextFolderId) : Promise.resolve(null),
         depChanged ? readDepartment(tx, input.departmentId!) : Promise.resolve(null),
         readLinks(tx, links, current.links),
       ]);
 
       // Regras
       if (input.categoryId !== undefined && input.categoryId !== current.categoryId) assertCategory(catSnap);
+      if (folderChanged) assertFolder(folderSnap, nextCategoryId);
       if (depSnap) assertDepartment(depSnap, current.departmentId);
       assertLinks(actor, linkSnaps);
       const statusChanged = input.status !== undefined && input.status !== current.status;
@@ -481,7 +547,7 @@ export const documentsActions = {
         fail("forbidden", "Seu perfil não pode marcar documentos como vigentes.");
       }
 
-      const next: InstitutionalDocument = { ...current, links };
+      const next: InstitutionalDocument = { ...current, links, folderId: nextFolderId };
       if (input.name !== undefined) next.name = input.name;
       if (input.description !== undefined) next.description = input.description;
       if (input.categoryId !== undefined) next.categoryId = input.categoryId;
@@ -493,6 +559,7 @@ export const documentsActions = {
         actor,
         ctx,
         ["updated", "Informações do documento alteradas"],
+        ...(folderChanged ? [["updated", folderSnap?.exists ? `Documento movido para a pasta ${folderSnap.data()!.name}` : "Documento movido para a raiz da categoria"] as [HistoryAction, string]] : []),
         ...(statusChanged ? [["status", `Situação alterada para ${DOCUMENT_STATUS[next.status].label}`] as [HistoryAction, string]] : []),
       );
 
@@ -556,7 +623,7 @@ export const documentsActions = {
     module: "documents",
     schema: addVersionSchema,
     async prepare(actor, { id, uploadId, link }, ctx): Promise<VersionPrepared> {
-      if (await alreadyCompleted(actor.uid, ctx.requestId)) return { version: 0, file: null };
+      if (await alreadyCompleted(actor.authUid, ctx.requestId)) return { version: 0, file: null };
       // Conferência antecipada (repetida dentro da transação) e pasta da próxima versão.
       const snap = await db.doc(`documents/${id}`).get();
       if (!snap.exists) fail("not_found", "Documento não encontrado. Pode ter sido removido ou não estar disponível para o seu perfil.");
@@ -678,6 +745,106 @@ export const documentsActions = {
     },
     async present(result, actor) {
       return presentDocument(result, actor);
+    },
+  }),
+
+  remove: mutation({
+    module: "documents",
+    schema: idSchema,
+    async run(tx, actor, { id }, ctx) {
+      actor = actor!;
+      requireSupport(actor, "Somente o Suporte do sistema pode excluir documentos de vez. Use Arquivar.");
+      const { ref, doc: current } = await loadDocument(tx, id);
+      tx.delete(ref);
+      unindexRecord(tx, "document", id);
+      audit(tx, actor, ctx, "remove", id, `Documento excluído pelo suporte: ${current.name}`, { versions: current.versions.length });
+
+      const files = current.versions.map((v) => v.file).filter((f): f is FileRef => !!f?.path);
+      ctx.after(async () => {
+        for (const file of files) {
+          // Arquivo no banco: o uploadId é o início do nome no caminho (`<uploadId>-<nome>`).
+          if (file.chunks) await deleteChunks(file.path!.split("/").pop()!.split("-")[0], file.chunks);
+        }
+        if (files.some((f) => !f.chunks)) await bucket().deleteFiles({ prefix: `documents/${id}/` });
+      });
+      return { id };
+    },
+  }),
+
+  createFolder: mutation({
+    module: "documents",
+    schema: createFolderSchema,
+    async run(tx, actor, { name, categoryId, parentId }, ctx): Promise<{ id: string }> {
+      actor = actor!;
+      requirePermission(actor, "documents.create", "Seu perfil não pode criar pastas.");
+      const parent = parentId || null;
+      // Leituras
+      await requireModuleEnabled(tx, "documents");
+      const catSnap = await readCategory(tx, categoryId);
+      assertCategory(catSnap);
+      if (parent) {
+        // Sobe a cadeia de pastas-mãe para conferir categoria e profundidade.
+        let depth = 0;
+        let cursor: string | null = parent;
+        while (cursor) {
+          if (++depth >= MAX_FOLDER_DEPTH) fail("invalid", `As pastas podem ter no máximo ${MAX_FOLDER_DEPTH} níveis.`);
+          const snap: DocumentSnapshot = await tx.get(db.doc(`documentFolders/${cursor}`));
+          if (!snap.exists) fail("invalid", "A pasta-mãe não existe mais. Atualize a página.");
+          if (snap.data()!.categoryId !== categoryId) fail("invalid", "A pasta-mãe é de outra categoria.");
+          cursor = (snap.data()!.parentId as string | null | undefined) ?? null;
+        }
+      }
+      if (await folderNameTakenInTx(tx, categoryId, parent, name)) fail("conflict", "Já existe uma pasta com esse nome aqui.");
+
+      // Escritas
+      const ref = db.collection("documentFolders").doc();
+      tx.create(ref, { name, categoryId, parentId: parent, createdBy: actor.uid, createdAt: ctx.now });
+      auditFolder(tx, actor, ctx, "createFolder", ref.id, `Pasta de documentos criada: ${name} (${categoryName(catSnap) ?? categoryId})`, { categoryId, parentId: parent });
+      return { id: ref.id };
+    },
+    async present(r) {
+      return folderFromSnap(await db.doc(`documentFolders/${r.id}`).get());
+    },
+  }),
+
+  renameFolder: mutation({
+    module: "documents",
+    schema: renameFolderSchema,
+    async run(tx, actor, { id, name }, ctx): Promise<{ id: string }> {
+      actor = actor!;
+      await requireModuleEnabled(tx, "documents");
+      const snap = requireDoc(await tx.get(db.doc(`documentFolders/${id}`)), "Pasta");
+      const folder = folderFromSnap(snap);
+      if (!canManageDocumentFolder(actor.ctx, folder)) fail("forbidden", "Só quem criou a pasta (ou quem administra Documentos) pode renomeá-la.");
+      if (await folderNameTakenInTx(tx, folder.categoryId, folder.parentId ?? null, name, id)) fail("conflict", "Já existe uma pasta com esse nome aqui.");
+      tx.update(snap.ref, { name, updatedAt: ctx.now, updatedBy: actor.uid });
+      auditFolder(tx, actor, ctx, "renameFolder", id, `Pasta de documentos renomeada: ${folder.name} → ${name}`);
+      return { id };
+    },
+    async present(r) {
+      return folderFromSnap(await db.doc(`documentFolders/${r.id}`).get());
+    },
+  }),
+
+  deleteFolder: mutation({
+    module: "documents",
+    schema: idSchema,
+    async run(tx, actor, { id }, ctx): Promise<{ id: string }> {
+      actor = actor!;
+      await requireModuleEnabled(tx, "documents");
+      const snap = requireDoc(await tx.get(db.doc(`documentFolders/${id}`)), "Pasta");
+      const folder = folderFromSnap(snap);
+      if (!canManageDocumentFolder(actor.ctx, folder)) fail("forbidden", "Só quem criou a pasta (ou quem administra Documentos) pode apagá-la.");
+      const [children, docs] = await Promise.all([
+        tx.get(db.collection("documentFolders").where("parentId", "==", id).limit(1)),
+        // Conta todos os documentos, inclusive arquivados e os que a pessoa não vê.
+        tx.get(db.collection("documents").where("folderId", "==", id).limit(1)),
+      ]);
+      if (!children.empty) fail("conflict", "A pasta tem subpastas. Apague ou esvazie as subpastas primeiro.");
+      if (!docs.empty) fail("conflict", "A pasta não está vazia. Mova os documentos dela (inclusive os arquivados) antes de apagá-la.");
+      tx.delete(snap.ref);
+      auditFolder(tx, actor, ctx, "deleteFolder", id, `Pasta de documentos apagada: ${folder.name}`, { categoryId: folder.categoryId });
+      return { id };
     },
   }),
 };

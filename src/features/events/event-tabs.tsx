@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+
 import { MemberAvatar } from "@/components/shared/member-avatar";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -21,7 +23,6 @@ import {
 } from "@/hooks/use-data";
 import { canEditTasks, canEditEvent, canSeeEventFinance } from "@/lib/policies";
 import {
-  CAMPAIGN_STATUS,
   CONTENT_STATUS,
   CONTENT_TYPE_LABELS,
   DOCUMENT_STATUS,
@@ -37,7 +38,7 @@ import { summarizeFinance } from "@/features/finance/utils";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/form";
+import { Input, Select } from "@/components/ui/form";
 import { Progress } from "@/components/ui/misc";
 import { DetailList, Panel, Stat } from "@/components/shared/page";
 import { DataTable, type Column } from "@/components/shared/data-table";
@@ -50,6 +51,7 @@ import { confirmAction } from "@/components/shared/confirm";
 import { AddDocumentDialog } from "@/features/documents/document-form-dialog";
 import { EVENT_TYPE_LABELS, EVENT_STATUS } from "@/lib/labels";
 import { TaskDialog } from "./event-dialogs";
+import { campaignStatusMeta } from "@/lib/campaign-state";
 
 /* ------------------------------- Visão geral ------------------------------- */
 
@@ -172,7 +174,7 @@ function RelatedCampaigns({ eventId }: { eventId: string }) {
       label="Campanhas"
       eventId={eventId}
       query={query}
-      row={(c) => <ListRow href={`/campanhas/${c.id}`} title={c.name} subtitle={c.code} trailing={<StatusBadge meta={CAMPAIGN_STATUS[c.status]} />} />}
+      row={(c) => <ListRow href={`/campanhas/${c.id}`} title={c.name} subtitle={c.code} trailing={<StatusBadge meta={campaignStatusMeta(c)} />} />}
     />
   );
 }
@@ -323,7 +325,7 @@ function SuppliersSection({ event, editable }: { event: AtleticaEvent; editable:
                 </p>
               </div>
               {editable ? (
-                <select
+                <Select
                   aria-label={`Situação de ${s.name}`}
                   value={s.status}
                   onChange={(e) => update.runSafe(s.id, e.target.value as Supplier["status"])}
@@ -334,7 +336,7 @@ function SuppliersSection({ event, editable }: { event: AtleticaEvent; editable:
                       {m.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : (
                 <StatusBadge meta={SUPPLIER_STATUS[s.status]} />
               )}
@@ -373,7 +375,9 @@ export function TasksTab({ event }: { event: AtleticaEvent }) {
   const manage = !!ctx && canEditEvent(ctx, event) && event.status !== "cancelled";
   const [filter, setFilter] = useState<"all" | TaskStatus>("all");
   const [dep, setDep] = useState("");
-  const [dialog, setDialog] = useState<{ task?: EventTask } | null>(null);
+  // ?novo=tarefa abre a nova tarefa direto (atalho da tela inicial de Eventos).
+  const params = useSearchParams();
+  const [dialog, setDialog] = useState<{ task?: EventTask } | null>(() => (params.get("novo") === "tarefa" ? {} : null));
   const setStatus = useAction((taskId: string, status: TaskStatus) => services.events.updateTask(event.id, taskId, { status }), {
     success: (t) => `“${t.title}”: ${TASK_STATUS[t.status].label}`,
   });
@@ -409,7 +413,7 @@ export function TasksTab({ event }: { event: AtleticaEvent }) {
       header: "Situação",
       cell: (t) =>
         editable || (t.responsibleId === access.user?.id && event.status !== "cancelled") ? (
-          <select
+          <Select
             aria-label={`Situação de ${t.title}`}
             value={t.status}
             onClick={(e) => e.stopPropagation()}
@@ -421,7 +425,7 @@ export function TasksTab({ event }: { event: AtleticaEvent }) {
                 {TASK_STATUS[s].label}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
           <StatusBadge meta={TASK_STATUS[t.status]} />
         ),
@@ -483,7 +487,7 @@ export function TasksTab({ event }: { event: AtleticaEvent }) {
           empty={<EmptyState compact title="Nenhuma tarefa neste filtro" description={editable ? "Adicione tarefas para organizar o evento." : undefined} />}
         />
       </section>
-      {dialog && <TaskDialog open onOpenChange={(o) => !o && setDialog(null)} event={event} task={dialog.task} />}
+      {dialog && editable && <TaskDialog open onOpenChange={(o) => !o && setDialog(null)} event={event} task={dialog.task} />}
     </div>
   );
 }

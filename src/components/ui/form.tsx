@@ -8,11 +8,11 @@ import {
   type InputHTMLAttributes,
   type ReactElement,
   type ReactNode,
-  type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
-import { AlertCircle, ChevronDown } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useGlide } from "@/hooks/use-glide";
 
 const fieldBase =
   "w-full rounded-lg border border-line-strong bg-sunken text-[14px] text-fg transition-[border-color,box-shadow] " +
@@ -46,19 +46,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   return <textarea ref={ref} rows={rows} className={cn(fieldBase, "min-h-20 px-3 py-2.5 leading-relaxed", className)} {...props} />;
 });
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
-  { className, children, ...props },
-  ref,
-) {
-  return (
-    <div className="relative">
-      <select ref={ref} className={cn(fieldBase, "h-10 appearance-none pr-9 pl-3", className)} {...props}>
-        {children}
-      </select>
-      <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-fg-subtle" aria-hidden />
-    </div>
-  );
-});
+/** Seletor com a cara dos menus da Central (mesma API do <select>). */
+export { Select } from "./select-menu";
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
   return <label className={cn("mb-1.5 block text-[13px] font-medium text-fg", className)} {...props} />;
@@ -236,18 +225,22 @@ export function Segmented<T extends string>({
   ariaLabel: string;
   className?: string;
 }) {
+  // A pílula desliza até a opção escolhida.
+  const [glideRef, glideStyle] = useGlide<HTMLDivElement>();
   return (
-    <div role="tablist" aria-label={ariaLabel} className={cn("inline-flex rounded-lg border border-line bg-sunken p-1", className)}>
+    <div ref={glideRef} role="tablist" aria-label={ariaLabel} className={cn("relative inline-flex rounded-lg border border-line bg-sunken p-1", className)}>
+      <span aria-hidden className="glide rounded-md bg-surface-3 shadow-[0_0_0_1px_var(--line-strong)]" style={glideStyle} />
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           role="tab"
           aria-selected={o.value === value}
+          data-glide-active={o.value === value || undefined}
           onClick={() => onChange(o.value)}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors [&_svg]:size-4",
-            o.value === value ? "bg-surface-3 text-fg shadow-[0_0_0_1px_var(--line-strong)]" : "text-fg-muted hover:text-fg",
+            "relative inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors duration-300 [&_svg]:size-4",
+            o.value === value ? "text-fg" : "text-fg-muted hover:text-fg",
           )}
         >
           {o.icon}

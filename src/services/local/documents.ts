@@ -4,6 +4,7 @@ import type { DemoDB } from "@/data/demo/seed";
 import type { AccessContext } from "@/lib/permissions";
 import { AUDIENCE_SCOPE_LABELS, DOCUMENT_STATUS } from "@/lib/labels";
 import { newId } from "@/lib/utils";
+import { isSupportRole } from "@/lib/support";
 import { commit, getDB } from "./db";
 import { storeFile } from "./blob-store";
 import {
@@ -20,7 +21,8 @@ import {
   ServiceError,
   validateAudience,
 } from "./context";
-import { canEditDocument, canMarkDocumentCurrent, canSeeDocument } from "@/lib/policies";
+import { canEditDocument, canManageDocumentFolder, canMarkDocumentCurrent, canSeeDocument } from "@/lib/policies";
+import { checkFolderName, folderNameTaken, folderPath, MAX_FOLDER_DEPTH } from "@/lib/document-folders";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
@@ -28,6 +30,21 @@ function visibleDoc(db: DemoDB, ctx: AccessContext, id: string) {
   const doc = findOrThrow(db.documents, id, "Documento");
   if (!canSeeDocument(ctx, doc)) throw new ServiceError("forbidden", "Este documento não está disponível para o seu perfil.");
   return doc;
+}
+
+/** Pasta escolhida precisa existir e ser da mesma categoria do documento. Devolve o valor a gravar. */
+function resolveFolder(db: DemoDB, folderId: string | null | undefined, categoryId: string): string | null {
+  if (!folderId) return null;
+  const folder = db.documentFolders.find((f) => f.id === folderId);
+  if (!folder) throw new ServiceError("invalid", "A pasta escolhida não existe mais. Atualize a página e escolha outra.");
+  if (folder.categoryId !== categoryId) throw new ServiceError("invalid", "A pasta escolhida é de outra categoria.");
+  return folder.id;
+}
+
+function cleanFolderName(raw: string) {
+  const r = checkFolderName(raw);
+  if ("error" in r) throw new ServiceError("invalid", r.error);
+  return r.name;
 }
 
 function checkFile(file: File | Blob | null) {
@@ -72,6 +89,7 @@ export const localDocuments: DocumentService = {
         name: input.name.trim(),
         description: input.description.trim(),
         categoryId: input.categoryId,
+        folderId: resolveFolder(db, input.folderId, input.categoryId),
         departmentId: input.departmentId,
         access: sanitizeAudience(input.access),
         status: input.status,
@@ -106,9 +124,19 @@ export const localDocuments: DocumentService = {
       if (input.status === "current" && doc.status !== "current" && !canMarkDocumentCurrent(ctx, doc)) {
         throw new ServiceError("forbidden", "Seu perfil não pode marcar documentos como vigentes.");
       }
+      if (input.categoryId !== undefined && input.categoryId !== doc.categoryId) findOrThrow(db.documentCategories, input.categoryId, "Categoria");
       const statusChanged = input.status && input.status !== doc.status;
-      Object.assign(doc, input, { updatedAt: now() });
+      const nextCategory = input.categoryId ?? doc.categoryId;
+      // Mudou de categoria sem informar pasta: vai para a raiz da nova categoria.
+      const folderInput = input.folderId !== undefined ? input.folderId : nextCategory === doc.categoryId ? doc.folderId : null;
+      const folderId = resolveFolder(db, folderInput, nextCategory);
+      const folderChanged = (folderId ?? null) !== (doc.folderId ?? null);
+      Object.assign(doc, input, { folderId, updatedAt: now() });
       doc.history.push(historyEntry(ctx.user.id, "updated", "Informações do documento alteradas"));
+      if (folderChanged) {
+        const where = folderId ? folderPath(db.documentFolders, folderId).map((f) => f.name).join(" / ") : "raiz da categoria";
+        doc.history.push(historyEntry(ctx.user.id, "updated", `Documento movido para: ${where}`));
+      }
       if (statusChanged) doc.history.push(historyEntry(ctx.user.id, "status", `Situação alterada para ${DOCUMENT_STATUS[doc.status].label}`));
       return clone(doc);
     });
@@ -184,6 +212,76 @@ export const localDocuments: DocumentService = {
       doc.updatedAt = now();
       doc.history.push(historyEntry(ctx.user.id, "restored", doc.status === "current" ? "Documento restaurado" : "Documento restaurado (em elaboração)"));
       return clone(doc);
+    });
+  },
+
+  async remove(id) {
+    await latency();
+    commit((db) => {
+      const ctx = accessContext(db);
+      if (!isSupportRole(ctx.role.id)) throw new ServiceError("forbidden", "Somente o Suporte do sistema pode excluir documentos de vez. Use Arquivar.");
+      findOrThrow(db.documents, id, "Documento");
+      db.documents = db.documents.filter((d) => d.id !== id);
+    });
+  },
+
+  async listFolders() {
+    await latency(60, 140);
+    const db = getDB();
+    requireModuleEnabled(db, "documents");
+    return clone(db.documentFolders);
+  },
+
+  async createFolder({ name, categoryId, parentId }) {
+    await latency();
+    return commit((db) => {
+      const ctx = accessContext(db);
+      requireModuleEnabled(db, "documents");
+      requirePermission(ctx, "documents.create", "Seu perfil não pode criar pastas.");
+      findOrThrow(db.documentCategories, categoryId, "Categoria");
+      const clean = cleanFolderName(name);
+      if (parentId) {
+        const parent = findOrThrow(db.documentFolders, parentId, "Pasta");
+        if (parent.categoryId !== categoryId) throw new ServiceError("invalid", "A pasta-mãe é de outra categoria.");
+        if (folderPath(db.documentFolders, parentId).length >= MAX_FOLDER_DEPTH) {
+          throw new ServiceError("invalid", `As pastas podem ter no máximo ${MAX_FOLDER_DEPTH} níveis.`);
+        }
+      }
+      if (folderNameTaken(db.documentFolders, categoryId, parentId, clean)) throw new ServiceError("conflict", "Já existe uma pasta com esse nome aqui.");
+      const folder = { id: newId("dfol"), name: clean, categoryId, parentId: parentId ?? null, createdBy: ctx.user.id, createdAt: now() };
+      db.documentFolders.push(folder);
+      return clone(folder);
+    });
+  },
+
+  async renameFolder(id, name) {
+    await latency();
+    return commit((db) => {
+      const ctx = accessContext(db);
+      requireModuleEnabled(db, "documents");
+      const folder = findOrThrow(db.documentFolders, id, "Pasta");
+      if (!canManageDocumentFolder(ctx, folder)) throw new ServiceError("forbidden", "Só quem criou a pasta (ou quem administra Documentos) pode renomeá-la.");
+      const clean = cleanFolderName(name);
+      if (folderNameTaken(db.documentFolders, folder.categoryId, folder.parentId, clean, folder.id)) throw new ServiceError("conflict", "Já existe uma pasta com esse nome aqui.");
+      folder.name = clean;
+      folder.updatedAt = now();
+      return clone(folder);
+    });
+  },
+
+  async deleteFolder(id) {
+    await latency();
+    commit((db) => {
+      const ctx = accessContext(db);
+      requireModuleEnabled(db, "documents");
+      const folder = findOrThrow(db.documentFolders, id, "Pasta");
+      if (!canManageDocumentFolder(ctx, folder)) throw new ServiceError("forbidden", "Só quem criou a pasta (ou quem administra Documentos) pode apagá-la.");
+      if (db.documentFolders.some((f) => f.parentId === id)) throw new ServiceError("conflict", "A pasta tem subpastas. Apague ou esvazie as subpastas primeiro.");
+      // Conta todos os documentos, inclusive os que a pessoa não vê e os arquivados.
+      if (db.documents.some((d) => d.folderId === id)) {
+        throw new ServiceError("conflict", "A pasta não está vazia. Mova os documentos dela (inclusive os arquivados) antes de apagá-la.");
+      }
+      db.documentFolders = db.documentFolders.filter((f) => f.id !== id);
     });
   },
 };

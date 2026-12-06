@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { MinusCircle, Paperclip, PlusCircle, Receipt } from "lucide-react";
+import { FileSpreadsheet, MinusCircle, Paperclip, PlusCircle, Receipt } from "lucide-react";
 import type { EntryStatus, EntryType, FinanceEntry } from "@/types";
 import { useAccess } from "@/hooks/use-access";
 import { useDirectory, useFinanceCategories, useFinanceEntries } from "@/hooks/use-data";
@@ -12,14 +12,14 @@ import { cn, matchesQuery } from "@/lib/utils";
 import { errorMessage } from "@/lib/notify";
 import { isDemoMode } from "@/lib/mode";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/shared/page";
 import { DataTable, type Column } from "@/components/shared/data-table";
 import { FilterChips, FilterSelect, SearchInput, Toolbar } from "@/components/shared/filters";
 import { EmptyState, ErrorState, RestrictedState } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/badges";
-import { FinanceNav } from "@/features/finance/finance-nav";
+import { FinanceHeader } from "@/features/finance/finance-nav";
 import { EntryFormDialog } from "@/features/finance/entry-form-dialog";
 import { EntrySheet } from "@/features/finance/entry-sheet";
+import { StatementImportDialog } from "@/features/finance/statement-import-dialog";
 import { summarizeFinance } from "@/features/finance/utils";
 
 export default function EntriesPage() {
@@ -38,13 +38,18 @@ export default function EntriesPage() {
 
   const selectedId = params.get("id");
   const newType = params.get("novo") as EntryType | null;
+  // ?importar=1 abre a importação de extrato direto (atalho da tela inicial do Financeiro).
+  const importing = params.get("importar") === "1";
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(params.toString());
     next.delete("id");
     next.delete("novo");
+    next.delete("importar");
     if (value) next.set(key, value);
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
+
+  const setImporting = (open: boolean) => setParam("importar", open ? "1" : null);
 
   if (!enabled) return <RestrictedState />;
 
@@ -95,10 +100,8 @@ export default function EntriesPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Financeiro"
-        title="Lançamentos"
-        description={
+      <FinanceHeader
+        hint={
           isDemoMode
             ? "Receitas e despesas de demonstração. Clique em um lançamento para consultar, editar ou confirmar."
             : "Receitas e despesas registradas pelo Financeiro. Clique em um lançamento para consultar, editar ou confirmar."
@@ -106,6 +109,9 @@ export default function EntriesPage() {
         actions={
           access.can("finance.register") && (
             <>
+              <Button variant="ghost" onClick={() => setImporting(true)}>
+                <FileSpreadsheet /> Importar extrato
+              </Button>
               <Button onClick={() => setParam("novo", "expense")}>
                 <MinusCircle /> Nova despesa
               </Button>
@@ -116,7 +122,6 @@ export default function EntriesPage() {
           )
         }
       />
-      <FinanceNav />
       <section className="rounded-xl border border-line bg-surface">
         <Toolbar>
           <FilterChips
@@ -191,6 +196,7 @@ export default function EntriesPage() {
           />
         )}
       </section>
+      {access.can("finance.register") && <StatementImportDialog open={importing} onOpenChange={setImporting} entries={data ?? []} />}
       <EntrySheet entry={selected} onOpenChange={(o) => !o && setParam("id", null)} />
       <EntryFormDialog
         open={!!newType && access.can("finance.register")}

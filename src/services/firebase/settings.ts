@@ -39,6 +39,10 @@ export const firebaseSettings: SettingsService = {
     const rid = takeRequestId();
     return callApi<DocumentCategory>("system", "renameDocumentCategory", { id, name }, rid);
   },
+  async deleteDocumentCategory(id) {
+    const rid = takeRequestId();
+    await callApi<{ id: string }>("system", "deleteDocumentCategory", { id }, rid);
+  },
   async createFinanceCategory(name, type) {
     const rid = takeRequestId();
     return callApi<FinanceCategory>("system", "createFinanceCategory", { name, type }, rid);

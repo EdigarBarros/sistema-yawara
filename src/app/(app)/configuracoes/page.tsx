@@ -4,8 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Building2, Database, FolderTree, Info, KeyRound, Landmark, LayoutGrid, Palette, Pencil, Plus, RotateCcw, Server, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Building2, Database, FolderTree, Info, KeyRound, Landmark, LayoutGrid, Palette, Pencil, Plus, RotateCcw, Server, ShieldCheck, SlidersHorizontal, Trash2, Wallet } from "lucide-react";
 import type { EntryType, InstitutionSettings, ModuleKey } from "@/types";
 import { services } from "@/services";
 import { useAccess } from "@/hooks/use-access";
@@ -14,11 +14,13 @@ import { useDirectory, useDocumentCategories, useFinanceCategories, useSettings 
 import { useUI, type ThemePreference } from "@/stores/ui";
 import { MODULES } from "@/lib/modules";
 import { ENTRY_TYPE_LABELS } from "@/lib/labels";
-import { isDemoMode, isFirebaseMode } from "@/lib/mode";
+import { FILE_STORAGE, isDemoMode, isFirebaseMode } from "@/lib/mode";
+import { getDriveStatus, startDriveConnection } from "@/services/firebase/drive";
+import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { errorMessage, notifyError, notifySuccess } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
-import { ChoiceCards, Field, Input, Switch } from "@/components/ui/form";
+import { ChoiceCards, Field, Input, Select, Switch } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 import { DetailList, PageHeader, Panel } from "@/components/shared/page";
 import { DemoNotice, ErrorState, InlineLoader, RestrictedState } from "@/components/shared/states";
@@ -29,7 +31,7 @@ import { changedInstitutionFields, INSTITUTION_FIELDS } from "./institution";
 const SECTIONS = [
   { key: "instituicao", label: "Dados institucionais", icon: Landmark },
   { key: "identidade", label: "Identidade visual", icon: Palette },
-  { key: "organizacao", label: "Cargos, departamentos e permissões", icon: ShieldCheck },
+  { key: "organizacao", label: "Cargos e permissões", icon: ShieldCheck },
   { key: "categorias-documentos", label: "Categorias de documentos", icon: FolderTree },
   { key: "categorias-financeiras", label: "Categorias financeiras", icon: Wallet },
   { key: "modulos", label: "Módulos", icon: LayoutGrid },
@@ -151,8 +153,8 @@ function IdentitySection() {
               <div className="h-14" style={{ background: s.hex }} />
               <div className="px-3 py-2">
                 <p className="text-[13px] font-semibold">{s.name}</p>
-                <p className="font-mono text-[11.5px] text-fg-subtle">{s.hex}</p>
-                <p className="text-[11.5px] text-fg-muted">{s.use}</p>
+                <p className="font-mono text-[12px] text-fg-subtle">{s.hex}</p>
+                <p className="text-[12px] text-fg-muted">{s.use}</p>
               </div>
             </li>
           ))}
@@ -205,12 +207,15 @@ function CategoryList({
   editable,
   onAdd,
   onRename,
+  onDelete,
   addLabel,
 }: {
   items: { id: string; name: string; tag?: string }[];
   editable: boolean;
   onAdd: (name: string) => Promise<unknown>;
   onRename: (id: string, name: string) => Promise<unknown>;
+  /** Quando presente, mostra o botão de apagar. */
+  onDelete?: (item: { id: string; name: string }) => void;
   addLabel: string;
 }) {
   const [name, setName] = useState("");
@@ -250,6 +255,11 @@ function CategoryList({
                     <Pencil />
                   </Button>
                 )}
+                {editable && onDelete && (
+                  <Button size="icon-sm" variant="ghost" aria-label={`Apagar ${c.name}`} onClick={() => onDelete(c)}>
+                    <Trash2 />
+                  </Button>
+                )}
               </>
             )}
           </li>
@@ -283,10 +293,21 @@ function DocumentCategoriesSection() {
   const { data, isError, error, refetch } = useDocumentCategories();
   const add = useAction((name: string) => services.settings.createDocumentCategory(name), { success: "Categoria criada" });
   const rename = useAction((id: string, name: string) => services.settings.renameDocumentCategory(id, name), { success: "Categoria renomeada" });
+  const remove = useAction((id: string) => services.settings.deleteDocumentCategory(id), { success: "Categoria apagada" });
+  const onDelete = async (c: { id: string; name: string }) => {
+    const ok = await confirmAction({
+      title: `Apagar a categoria “${c.name}”?`,
+      description:
+        "Só categorias sem documentos (contando os arquivados) podem ser apagadas — mude a categoria dos documentos antes. As pastas vazias da categoria são apagadas junto. Nenhum documento é apagado.",
+      confirmLabel: "Apagar categoria",
+      tone: "danger",
+    });
+    if (ok) await remove.runSafe(c.id);
+  };
   return (
     <Panel title="Categorias de documentos" description="Usadas na biblioteca de Documentos.">
       {data ? (
-        <CategoryList items={data} editable={access.can("settings.edit")} onAdd={add.run} onRename={rename.run} addLabel="Nova categoria de documento" />
+        <CategoryList items={data} editable={access.can("settings.edit")} onAdd={add.run} onRename={rename.run} onDelete={onDelete} addLabel="Nova categoria de documento" />
       ) : isError ? (
         <ErrorState message={errorMessage(error, "Não foi possível carregar as categorias.")} onRetry={() => void refetch()} />
       ) : (
@@ -394,7 +415,7 @@ function ModulesSection() {
 /* ------------------------------------ Preferências ------------------------------------ */
 
 function PreferencesSection() {
-  const { theme, setTheme, sidebarCollapsed, toggleSidebar } = useUI();
+  const { theme, setTheme, sidebarCollapsed, toggleSidebar, reducedMotion, setReducedMotion } = useUI();
   return (
     <Panel title="Preferências da interface" description={isDemoMode ? "Valem apenas para este navegador." : "Ficam salvas só neste aparelho; não acompanham a sua conta."}>
       <div className="space-y-6">
@@ -418,6 +439,13 @@ function PreferencesSection() {
             <p className="text-[12.5px] text-fg-muted">Mostra só os ícones no computador.</p>
           </div>
           <Switch checked={sidebarCollapsed} onCheckedChange={toggleSidebar} label="Barra lateral recolhida" />
+        </div>
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-line px-4 py-3">
+          <div>
+            <p className="text-[13.5px] font-medium">Animações reduzidas</p>
+            <p className="text-[12.5px] text-fg-muted">As telas trocam sem movimento. Bom para quem fica enjoado com animação.</p>
+          </div>
+          <Switch checked={reducedMotion} onCheckedChange={setReducedMotion} label="Animações reduzidas" />
         </div>
       </div>
     </Panel>
@@ -520,6 +548,64 @@ function EnvironmentSection() {
   );
 }
 
+const DRIVE_RESULT: Record<string, { tone: "ok" | "danger"; text: string }> = {
+  ok: { tone: "ok", text: "Google Drive conectado. Os próximos arquivos enviados vão para a pasta da Central." },
+  denied: { tone: "danger", text: "A autorização foi cancelada no Google. Nada mudou." },
+  invalid: { tone: "danger", text: "O pedido de conexão expirou ou já foi usado. Clique em “Conectar Google Drive” de novo." },
+  forbidden: { tone: "danger", text: "Seu perfil não pode conectar o Google Drive." },
+  error: { tone: "danger", text: "O Google não confirmou a autorização. Tente conectar de novo." },
+};
+
+/** Conexão com o Google Drive da Atlética (só com FILE_STORAGE=drive). */
+function DriveSection() {
+  const access = useAccess();
+  const admin = access.can("settings.admin");
+  const result = DRIVE_RESULT[useSearchParams().get("drive") ?? ""];
+  const status = useQuery({ queryKey: ["drive-status"], queryFn: getDriveStatus, enabled: admin });
+  const connect = useAction(startDriveConnection);
+  const s = status.data;
+  return (
+    <Panel title="Google Drive da Atlética" description="Onde ficam os arquivos enviados pela Central (documentos, comprovantes e artes).">
+      {result?.tone === "ok" && (
+        <p role="status" className="mb-4 rounded-lg border border-ok/30 bg-ok/12 px-3.5 py-2.5 text-[13px] text-ok">
+          {result.text}
+        </p>
+      )}
+      {result?.tone === "danger" && <FormAlert message={result.text} className="mb-4" />}
+      {!admin ? (
+        <ModeNotice>Somente cargos com a permissão “Configurações: administrar” podem ver e alterar esta conexão.</ModeNotice>
+      ) : status.isError ? (
+        <ErrorState message={errorMessage(status.error, "Não foi possível consultar a conexão com o Google Drive.")} onRetry={() => void status.refetch()} />
+      ) : !s ? (
+        <InlineLoader />
+      ) : (
+        <>
+          <DetailList
+            items={[
+              {
+                label: "Situação",
+                value: s.connected ? <Badge tone="ok">Conectado</Badge> : <Badge tone="warn">Não conectado</Badge>,
+              },
+              ...(s.connectedAt ? [{ label: "Conectado em", value: `${formatDateTime(s.connectedAt)}${s.connectedByName ? ` por ${s.connectedByName}` : ""}` }] : []),
+              ...(s.source === "env" ? [{ label: "Origem", value: "Variáveis de ambiente da hospedagem" }] : []),
+            ]}
+          />
+          {!s.clientConfigured ? (
+            <ModeNotice className="mt-4">Falta configurar o cliente do Google na hospedagem (GOOGLE_DRIVE_CLIENT_ID e GOOGLE_DRIVE_CLIENT_SECRET). Ver docs/backend/implantacao-gratuita.md §3.2.</ModeNotice>
+          ) : (
+            <div className="mt-4 space-y-2">
+              <Button variant="primary" onClick={() => void connect.runSafe()} loading={connect.pending}>
+                {s.connected ? "Conectar de novo" : "Conectar Google Drive"}
+              </Button>
+              <p className="text-[12.5px] text-fg-muted">Entre com a conta Google da Atlética. A Central só terá acesso à pasta “Central Yawara — arquivos”.</p>
+            </div>
+          )}
+        </>
+      )}
+    </Panel>
+  );
+}
+
 /* --------------------------------------- Página --------------------------------------- */
 
 export default function SettingsPage() {
@@ -543,7 +629,12 @@ export default function SettingsPage() {
     modulos: <ModulesSection />,
     preferencias: <PreferencesSection />,
     demonstracao: isDemoMode ? <DemoSection /> : null,
-    ambiente: isFirebaseMode ? <EnvironmentSection /> : null,
+    ambiente: isFirebaseMode ? (
+      <div className="space-y-5">
+        <EnvironmentSection />
+        {FILE_STORAGE === "drive" && <DriveSection />}
+      </div>
+    ) : null,
   };
 
   if (!canSettings && !["preferencias", "demonstracao"].includes(current)) return <RestrictedState />;
@@ -561,13 +652,13 @@ export default function SettingsPage() {
       />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
         <nav aria-label="Seções" className="lg:self-start">
-          <select value={current} onChange={(e) => router.replace(`${pathname}?secao=${e.target.value}`)} aria-label="Seção" className="h-10 w-full rounded-lg border border-line-strong bg-sunken px-3 text-[14px] lg:hidden">
+          <Select value={current} onChange={(e) => router.replace(`${pathname}?secao=${e.target.value}`)} aria-label="Seção" className="h-10 w-full rounded-lg border border-line-strong bg-sunken px-3 text-[14px] lg:hidden">
             {visible.map((s) => (
               <option key={s.key} value={s.key}>
                 {s.label}
               </option>
             ))}
-          </select>
+          </Select>
           <ul className="hidden space-y-0.5 lg:block">
             {visible.map((s) => {
               const Icon = s.icon;

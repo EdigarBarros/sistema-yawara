@@ -9,7 +9,7 @@
  * - verde ("Tudo certo"): nada pendente;
  * - cinza ("Parado"): a área não tem nada acontecendo agora.
  */
-import type { AtleticaEvent, Campaign, ContentItem, DateOnly, ExtensionProject, FinanceEntry, Meeting, Sale } from "@/types";
+import type { AtleticaEvent, Campaign, ContentItem, DateOnly, ExtensionProject, FinanceEntry, Meeting, Sale, SportTeam } from "@/types";
 import { daysBetween, formatDayMonth, formatMoneyCompact, toDateOnly } from "@/lib/format";
 import { summarize } from "@/lib/raffle";
 import { summarizeFinance } from "@/features/finance/utils";
@@ -17,7 +17,7 @@ import { STALE_SALE_DAYS } from "./pending-rules";
 
 export type Health = "ok" | "warn" | "alert" | "idle";
 
-export type AreaKey = "campaigns" | "finance" | "events" | "marketing" | "meetings" | "extension";
+export type AreaKey = "campaigns" | "finance" | "events" | "marketing" | "meetings" | "extension" | "sports";
 
 export interface AreaStatus {
   key: AreaKey;
@@ -48,16 +48,16 @@ export function rafflesArea(today: DateOnly, campaigns: Campaign[], sales: Sale[
   const active = campaigns.filter((c) => c.status === "active");
   if (active.length === 0) return { ...base, health: "idle", headline: "—", caption: "nenhuma rifa em andamento", reason: "Quando uma rifa for criada, ela aparece aqui." };
 
-  let sold = 0;
-  let total = 0;
+  let received = 0;
+  let receivable = 0;
   let pending = 0;
   let stale = 0;
   let drawSoon: string | null = null;
   for (const c of active) {
     const own = sales.filter((s) => s.campaignId === c.id);
     const s = summarize(c, own);
-    sold += s.sold;
-    total += s.total;
+    received += s.receivedCents;
+    receivable += s.receivableCents;
     pending += own.filter((x) => x.status === "pending").length;
     stale += own.filter((x) => x.status === "pending" && daysBetween(toDateOnly(new Date(x.createdAt)), today) >= STALE_SALE_DAYS).length;
     if (c.drawDate) {
@@ -65,8 +65,9 @@ export function rafflesArea(today: DateOnly, campaigns: Campaign[], sales: Sale[
       if (d >= 0 && d <= 7 && s.available / s.total >= 0.25) drawSoon = d === 0 ? "hoje" : d === 1 ? "amanhã" : `em ${d} dias`;
     }
   }
-  const headline = `${sold}/${total}`;
-  const caption = `vendidos em ${plural(active.length, "rifa", "rifas")}`;
+  // O "vendidos de total" já aparece no cartão dourado da rifa; aqui o foco é o dinheiro.
+  const headline = formatMoneyCompact(received);
+  const caption = `recebidos em ${plural(active.length, "rifa", "rifas")}${receivable > 0 ? ` · ${formatMoneyCompact(receivable)} a receber` : ""}`;
   if (stale > 0) return { ...base, health: "alert", headline, caption, reason: `${plural(stale, "venda", "vendas")} sem pagamento há mais de ${STALE_SALE_DAYS} dias.` };
   if (drawSoon) return { ...base, health: "warn", headline, caption, reason: `Sorteio ${drawSoon} e ainda há muitos números livres.` };
   if (pending > 0) return { ...base, health: "warn", headline, caption, reason: `${plural(pending, "venda ainda não paga", "vendas ainda não pagas")}.` };
@@ -148,4 +149,17 @@ export function extensionArea(today: DateOnly, projects: ExtensionProject[]): Ar
   if (certificates > 0) return { ...base, health: "warn", headline, caption, reason: `${plural(certificates, "atividade", "atividades")} já feita(s) sem certificado emitido.` };
   if (running.length === 0) return { ...base, health: "idle", headline, caption, reason: "Nenhuma atividade acadêmica agora." };
   return { ...base, health: "ok", headline, caption, reason: "Atividades em dia." };
+}
+
+export function sportsArea(today: DateOnly, teams: SportTeam[]): AreaStatus {
+  const base = { key: "sports" as const, title: "Esportes", href: "/esportes" };
+  const active = teams.filter((t) => t.status === "active");
+  const scheduled = active.flatMap((t) => t.matches.filter((m) => m.status === "scheduled").map((m) => ({ t, m })));
+  const noResult = scheduled.filter(({ m }) => m.date < today).length;
+  const next = scheduled.filter(({ m }) => m.date >= today).sort((a, b) => a.m.date.localeCompare(b.m.date))[0];
+  const headline = next ? formatDayMonth(next.m.date) : "—";
+  const caption = next ? `próximo jogo: ${next.t.name} × ${next.m.opponent}` : `${plural(active.length, "modalidade ativa", "modalidades ativas")}`;
+  if (active.length === 0) return { ...base, health: "idle", headline, caption, reason: "Nenhuma modalidade em atividade." };
+  if (noResult > 0) return { ...base, health: "warn", headline, caption, reason: `${plural(noResult, "jogo já passou", "jogos já passaram")} sem o resultado registrado.` };
+  return { ...base, health: "ok", headline, caption, reason: next ? "Jogos e resultados em dia." : "Nenhum jogo marcado por enquanto." };
 }

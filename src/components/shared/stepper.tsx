@@ -43,7 +43,7 @@ export function Stepper({
               </span>
               <span className="min-w-0">
                 <span className={cn("block truncate text-[13px] font-semibold", active ? "text-fg" : "text-fg-muted")}>{s.title}</span>
-                {s.description && <span className="hidden truncate text-[11.5px] text-fg-subtle lg:block">{s.description}</span>}
+                {s.description && <span className="hidden truncate text-[12px] text-fg-subtle lg:block">{s.description}</span>}
               </span>
             </button>
           </li>

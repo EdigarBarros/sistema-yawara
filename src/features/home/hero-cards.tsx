@@ -13,6 +13,7 @@ import { isDemoMode } from "@/lib/mode";
 import { cn } from "@/lib/utils";
 import { useAgenda } from "@/features/agenda/use-agenda";
 import { AGENDA_KINDS } from "@/features/agenda/agenda";
+import { TextSkeleton } from "@/components/ui/misc";
 
 const WEEKDAY = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
 
@@ -44,7 +45,7 @@ function RaffleCard({ tall }: { tall: boolean }) {
       />
       <Ticket aria-hidden className="absolute top-3 right-3 size-14 opacity-80" strokeWidth={1.5} style={{ animation: "float-y 3.2s ease-in-out infinite" }} />
       {active.length > 0 && (
-        <span className="absolute top-3.5 left-3.5 flex items-center gap-1.5 rounded-lg bg-gold-ink px-2 py-1 text-[11px] font-bold text-[#f0c75a]">
+        <span className="absolute top-3.5 left-3.5 flex items-center gap-1.5 rounded-lg bg-gold-ink px-2 py-1 text-[12px] font-bold text-[#f0c75a]">
           <span className="relative size-[7px]">
             <span className="absolute inset-0 rounded-full bg-[#f0c75a]" style={{ animation: "ping-dot 1.6s ease-out infinite" }} />
             <span className="absolute inset-0 rounded-full bg-[#f0c75a]" />
@@ -58,9 +59,9 @@ function RaffleCard({ tall }: { tall: boolean }) {
         rifa
       </strong>
       <span className="relative truncate text-[12px] font-semibold">
-        {isError ? "Não foi possível carregar" : featured ? featured.name : campaigns ? "Nenhuma rifa ativa" : "Carregando…"}
+        {isError ? "Não foi possível carregar" : featured ? featured.name : campaigns ? "Nenhuma rifa ativa" : <TextSkeleton className="w-20 opacity-60" />}
       </span>
-      {featured && s && <span className="relative text-[11.5px] font-medium tnum opacity-80">{`${s.sold} de ${s.total} vendidos`}</span>}
+      {featured && s && <span className="relative text-[12px] font-medium tnum opacity-80">{`${s.sold} de ${s.total} vendidos`}</span>}
       {featured && (
         <span className="relative h-1.5 overflow-hidden rounded-full bg-gold-ink/20">
           <span className="anim-grow block h-full rounded-full bg-gold-ink" style={{ width: `${pct}%` }} />
@@ -84,9 +85,9 @@ function NextAgendaCard() {
       <span className="flex items-center justify-between">
         <span className="text-[12px] font-semibold text-[#c9c0ff]">Agenda</span>
         {d ? (
-          <span className="flex size-[30px] flex-col items-center justify-center rounded-[10px] bg-[#9b8cf2] leading-none text-[#120d3a]">
-            <span className="text-[7px] font-bold">{WEEKDAY[d.getUTCDay()]}</span>
-            <span className="text-[13px] font-extrabold">{d.getUTCDate()}</span>
+          <span className="flex size-[38px] flex-col items-center justify-center gap-0.5 rounded-[11px] bg-[#9b8cf2] leading-none text-[#120d3a]">
+            <span className="text-[10px] font-bold">{WEEKDAY[d.getUTCDay()]}</span>
+            <span className="text-[15px] font-extrabold">{d.getUTCDate()}</span>
           </span>
         ) : (
           <CalendarDays className="size-5 text-[#c9c0ff]" aria-hidden />
@@ -94,7 +95,7 @@ function NextAgendaCard() {
       </span>
       <span className="min-w-0">
         <strong className="block truncate text-[14px] font-semibold">{error ? "Agenda indisponível" : next ? next.title : "Nada marcado"}</strong>
-        <span className="flex items-center gap-1.5 text-[11px] text-[#c9c0ff]">
+        <span className="flex items-center gap-1.5 text-[12px] text-[#c9c0ff]">
           {next && <span className="size-1.5 rounded-full" style={{ background: AGENDA_KINDS[next.kind].color }} />}
           {next ? (next.date === today ? `hoje${next.time ? ` · ${next.time}` : ""}` : next.time ?? "dia inteiro") : "toque para ver o mês"}
         </span>

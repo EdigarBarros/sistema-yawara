@@ -30,7 +30,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 rounded-full border px-2 text-[11.5px] leading-none font-semibold whitespace-nowrap [&_svg]:size-3",
+        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 rounded-full border px-2 text-[12px] leading-none font-semibold whitespace-nowrap [&_svg]:size-3",
         TONES[tone],
         className,
       )}
@@ -46,6 +46,15 @@ export function Badge({
 
 export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div aria-hidden className={cn("rounded-md bg-[linear-gradient(110deg,var(--surface-3)_30%,var(--surface-2)_50%,var(--surface-3)_70%)] bg-[length:200%_100%] [animation:shimmer_1.6s_linear_infinite]", className)} {...props} />;
+}
+
+/** Linha cinza no lugar de um texto que ainda está carregando (em vez de "Carregando…"). */
+export function TextSkeleton({ className }: { className?: string }) {
+  return (
+    <span role="status" aria-label="Carregando" className={cn("inline-block h-[0.85em] w-24 max-w-full rounded align-[-0.05em]", className)}>
+      <Skeleton className="size-full rounded" />
+    </span>
+  );
 }
 
 /* -------------------------------- Avatar ------------------------------- */
@@ -94,13 +103,13 @@ export function Progress({ value, max = 100, className, label }: { value: number
       aria-label={label}
       className={cn("h-1.5 w-full overflow-hidden rounded-full bg-surface-3", className)}
     >
-      <div className="h-full rounded-full bg-gradient-to-r from-[#b28413] to-gold transition-[width]" style={{ width: `${pct}%` }} />
+      <div className="fill-in h-full rounded-full bg-gradient-to-r from-[#b28413] to-gold transition-[width] duration-700" style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded border border-line-strong px-1.5 py-px font-mono text-[11px] text-fg-muted">{children}</kbd>;
+  return <kbd className="rounded border border-line-strong px-1.5 py-px font-mono text-[12px] text-fg-muted">{children}</kbd>;
 }
 
 export function Separator({ className }: { className?: string }) {

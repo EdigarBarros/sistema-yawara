@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession, useSessionReady } from "@/stores/session";
 import { useAccess } from "@/hooks/use-access";
 import { ErrorState, FullPageLoader, PageSkeleton } from "@/components/shared/states";
+import { Skeleton } from "@/components/ui/misc";
 import { useDirectory } from "@/hooks/use-data";
 import { errorMessage } from "@/lib/notify";
 import { Sidebar } from "./sidebar";
@@ -12,6 +13,7 @@ import { Topbar } from "./topbar";
 import { CommandPalette } from "./command-palette";
 import { TabBar, tabPosition } from "./tab-bar";
 import { UploadTray } from "@/components/shared/upload-tray";
+import { ViewAsBanner } from "@/features/organization/view-as";
 import { services } from "@/services";
 
 /**
@@ -65,13 +67,20 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (!hydrated || !userId || !access.ready || !access.user) return <FullPageLoader />;
+  if (!hydrated || !userId) return <FullPageLoader />;
+  // Já há sessão: em vez da tela cheia de carregamento, mostra o esqueleto da Central
+  // (barra lateral, topo e página) enquanto o perfil e as permissões chegam.
+  if (!access.ready || !access.user) return <ShellSkeleton />;
 
   return (
     <div className="atmos flex min-h-dvh">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar />
+        {/* Faixa do "ver como" e topo grudados juntos: a faixa nunca cobre o topo. */}
+        <div className="sticky top-0 z-30">
+          <ViewAsBanner />
+          <Topbar />
+        </div>
         <main id="conteudo" className="mx-auto w-full max-w-[1320px] flex-1 overflow-x-clip px-4 pt-5 pb-28 sm:px-6 lg:px-9 lg:pt-8 lg:pb-16">
           <PageTransition>
             <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
@@ -81,6 +90,30 @@ export function AppShell({ children }: { children: ReactNode }) {
       <TabBar />
       <CommandPalette />
       <UploadTray />
+    </div>
+  );
+}
+
+function ShellSkeleton() {
+  return (
+    <div role="status" aria-label="Carregando a Central" className="atmos flex min-h-dvh">
+      <aside aria-hidden className="hidden w-[252px] shrink-0 flex-col gap-2 border-r border-line bg-surface/40 px-3 py-4 lg:flex">
+        <Skeleton className="mb-4 h-9 w-40" />
+        {Array.from({ length: 9 }).map((_, i) => (
+          <Skeleton key={i} className="h-[34px]" />
+        ))}
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div aria-hidden className="flex h-[60px] items-center justify-end gap-3 border-b border-line px-4 sm:px-6">
+          <Skeleton className="mr-auto h-4 w-32" />
+          <Skeleton className="hidden h-9 w-64 sm:block" />
+          <Skeleton className="size-9" />
+          <Skeleton className="h-9 w-40" />
+        </div>
+        <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 pt-5 sm:px-6 lg:px-9 lg:pt-8">
+          <PageSkeleton />
+        </main>
+      </div>
     </div>
   );
 }

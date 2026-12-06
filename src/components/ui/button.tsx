@@ -7,7 +7,7 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "link
 export type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-sm";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-gold text-gold-ink hover:bg-gold-hover shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]",
+  primary: "btn-primary bg-gold text-gold-ink hover:bg-gold-hover shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]",
   secondary: "border border-line-strong bg-transparent text-fg hover:bg-surface-2",
   ghost: "text-fg-muted hover:bg-surface-2 hover:text-fg",
   danger: "border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20",
@@ -24,7 +24,7 @@ const SIZES: Record<ButtonSize, string> = {
 
 export function buttonClasses(variant: ButtonVariant = "secondary", size: ButtonSize = "md", className?: string) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors select-none",
+    "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-semibold select-none transition-[color,background-color,border-color,box-shadow,transform] duration-300 ease-[var(--spring-bounce)] active:scale-95 active:duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.03] disabled:hover:scale-100",
     "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50",
     "[&_svg]:size-4 [&_svg]:shrink-0",
     VARIANTS[variant],

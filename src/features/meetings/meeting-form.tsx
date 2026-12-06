@@ -24,6 +24,7 @@ import { Stepper } from "@/components/shared/stepper";
 import { MemberMultiPicker, MemberSelect } from "@/components/shared/pickers";
 import { AudiencePicker, AudienceSummary } from "@/components/shared/audience";
 import { DemoNotice } from "@/components/shared/states";
+import { UnsavedNote } from "@/components/shared/unsaved";
 
 /** Limites dos convidados externos (os mesmos do servidor). */
 const MAX_GUESTS = 50;
@@ -381,7 +382,7 @@ export function MeetingForm({ meeting }: { meeting?: Meeting }) {
                               onChange={(e) => field.onChange(e.target.checked ? [...field.value, d.id] : field.value.filter((x) => x !== d.id))}
                             />
                             <span className="truncate">{d.name}</span>
-                            <span className="ml-auto shrink-0 text-[11.5px] text-fg-subtle">{formatDate(d.updatedAt)}</span>
+                            <span className="ml-auto shrink-0 text-[12px] text-fg-subtle">{formatDate(d.updatedAt)}</span>
                           </label>
                         </li>
                       ))}
@@ -413,7 +414,8 @@ export function MeetingForm({ meeting }: { meeting?: Meeting }) {
           <Button variant="ghost" onClick={() => (step === 0 ? router.back() : setStep((s) => s - 1))}>
             <ArrowLeft /> {step === 0 ? "Cancelar" : "Voltar"}
           </Button>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+            {meeting && <UnsavedNote dirty={formState.isDirty} />}
             {meeting && !last && (
               <Button type="submit" loading={save.pending}>
                 <Check /> Salvar agora
@@ -421,7 +423,7 @@ export function MeetingForm({ meeting }: { meeting?: Meeting }) {
             )}
             {/* Chaves distintas: sem elas o React reaproveita o botão, que vira "submit" durante o clique em Continuar e envia o formulário antes da última etapa. */}
             {last ? (
-              <Button key="submit" type="submit" variant="primary" loading={save.pending}>
+              <Button key="submit" type="submit" variant="primary" disabled={!!meeting && !formState.isDirty} loading={save.pending}>
                 <Check /> {meeting ? "Salvar alterações" : "Registrar reunião"}
               </Button>
             ) : (

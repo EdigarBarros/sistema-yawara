@@ -10,13 +10,16 @@
  * IMPORTANTE: nos serviços, chame `takeRequestId()` na PRIMEIRA linha do
  * método (antes de qualquer await).
  */
+import { getViewAs } from "@/stores/session";
+import { assertNotViewOnly } from "../view-as-guard";
 import { getToken } from "firebase/app-check";
 import { httpsCallable } from "firebase/functions";
 import { API_TRANSPORT } from "@/lib/mode";
 import { ServiceError, type ServiceErrorCode } from "../errors";
 import { firebase } from "./app";
+import { settleUploads } from "@/stores/uploads";
 
-export type ApiName = "auth" | "organization" | "system" | "campaigns" | "events" | "documents" | "meetings" | "finance" | "marketing" | "extension";
+export type ApiName = "auth" | "organization" | "system" | "campaigns" | "events" | "documents" | "meetings" | "finance" | "marketing" | "extension" | "sports";
 
 let ambientRequestId: string | null = null;
 
@@ -104,7 +107,7 @@ export function mapRouteError(status: number, body: unknown): ServiceError {
 }
 
 /** Chamada à rota de API do aplicativo (implantação gratuita): token de login no cabeçalho. */
-async function callRoute<T>(api: ApiName, body: { action: string; payload: unknown; requestId: string }): Promise<T> {
+async function callRoute<T>(api: ApiName, body: { action: string; payload: unknown; requestId: string; actAs?: string }): Promise<T> {
   const { auth, appCheck } = firebase();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const user = auth.currentUser;
@@ -132,12 +135,58 @@ async function callRoute<T>(api: ApiName, body: { action: string; payload: unkno
   throw mapRouteError(res.status, json);
 }
 
+/** `uploadId`/`uploadIds` citados na entrada (em qualquer nível): os envios que esta operação anexa. */
+function uploadIdsIn(value: unknown, depth = 0): string[] {
+  if (!value || typeof value !== "object" || depth > 3) return [];
+  return Object.entries(value).flatMap(([key, v]) =>
+    key === "uploadId" && typeof v === "string" ? [v] : key === "uploadIds" && Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : uploadIdsIn(v, depth + 1),
+  );
+}
+
 export async function callApi<T>(api: ApiName, action: string, payload: unknown = {}, requestId: string = newRequestId()): Promise<T> {
-  if (API_TRANSPORT === "route") return callRoute<T>(api, { action, payload: stripUndefined(payload), requestId });
-  const { functions } = firebase();
-  const fn = httpsCallable<{ action: string; payload: unknown; requestId: string }, T>(functions, `${api}Api`, { timeout: 120_000 });
+  const key = `${api}.${action}`;
+  if (!OWN_ACTIONS.has(key) && !READ_ACTIONS.has(key)) assertNotViewOnly();
+  const ids = uploadIdsIn(payload);
+  if (!ids.length) return callApiRaw<T>(api, action, payload, requestId);
+  // Envios em "verifying" terminam junto com a operação que os anexa (uploadChunk não os afeta: ainda estão "uploading").
   try {
-    const res = await fn({ action, payload: stripUndefined(payload), requestId });
+    const result = await callApiRaw<T>(api, action, payload, requestId);
+    settleUploads(ids, true);
+    return result;
+  } catch (error) {
+    settleUploads(ids, false);
+    throw error;
+  }
+}
+
+/** Entrar e sair da visão são pedidos do próprio suporte (sem `actAs`). */
+const OWN_ACTIONS = new Set(["organization.startViewAs", "organization.stopViewAs", "auth.sessionStarted"]);
+/** Chamadas que só leem: continuam valendo no "ver como" somente leitura. */
+const READ_ACTIONS = new Set([
+  "system.viewAsRead",
+  "system.search",
+  "system.readFile",
+  "system.driveStatus",
+  "system.recordExport",
+  "finance.listForEvent",
+  "auth.previewInvitation",
+  "organization.invitationLink",
+]);
+
+/** "Ver como" da conta de suporte: as operações acontecem na identidade da pessoa (o servidor confere). */
+function actAsFor(api: ApiName, action: string) {
+  if (OWN_ACTIONS.has(`${api}.${action}`)) return undefined;
+  return getViewAs()?.uid;
+}
+
+async function callApiRaw<T>(api: ApiName, action: string, payload: unknown, requestId: string): Promise<T> {
+  const actAs = actAsFor(api, action);
+  const envelope = { action, payload: stripUndefined(payload), requestId, ...(actAs ? { actAs } : {}) };
+  if (API_TRANSPORT === "route") return callRoute<T>(api, envelope);
+  const { functions } = firebase();
+  const fn = httpsCallable<{ action: string; payload: unknown; requestId: string; actAs?: string }, T>(functions, `${api}Api`, { timeout: 120_000 });
+  try {
+    const res = await fn(envelope);
     return res.data;
   } catch (error) {
     throw mapFunctionsError(error);

@@ -30,6 +30,7 @@ regras permitem e grava apenas `notifications/{id}.readAt`.
 | `projects/{id}` | Projeto (sem lista de presença) + `attendeeCount` + `readers` | `extension.view` + público |
 | `projects/{id}/private/attendance` | Lista de presença + `editors` | quem pode editar o projeto |
 | `documentCategories/{id}`, `financeCategories/{id}` | Categorias | conta ativa |
+| `documentFolders/{id}` | Pastas de documentos (`name`, `categoryId`, `parentId`, `createdBy`). Só organizam: quem vê cada documento continua sendo o público do documento (`documents/{id}.folderId`). Escrita só pelo servidor (`documentsApi`: `createFolder`, `renameFolder`, `deleteFolder`) | conta ativa |
 | `notifications/{eventKey}__{uid}` | Notificação de um destinatário | o destinatário |
 | `auditLogs/{id}` | Auditoria (servidor) | `audit.view` |
 | `searchIndex/{kind}__{id}` | Termos de busca + `readers` | ninguém (busca via função) |

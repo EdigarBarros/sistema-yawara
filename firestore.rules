@@ -123,6 +123,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Pastas de documentos: só organizam (nome, categoria, pasta-mãe). Quem vê
+    // cada documento continua sendo o público do próprio documento.
+    match /documentFolders/{id} {
+      allow read: if active();
+      allow write: if false;
+    }
+
     match /financeCategories/{id} {
       allow read: if active();
       allow write: if false;
@@ -212,6 +219,14 @@ service cloud.firestore {
           && (can('extension.admin') || can('extension.edit') || resource.data.editors.hasAny(myTokens()));
         allow write: if false;
       }
+    }
+
+    /* ------------------------------- esportes ------------------------------ */
+
+    // Modalidades (treinos, elenco, jogos e competições no mesmo documento).
+    match /sportsTeams/{teamId} {
+      allow get, list: if visible('sports', resource.data);
+      allow write: if false;
     }
 
     /* ----------------------------- notificações ---------------------------- */

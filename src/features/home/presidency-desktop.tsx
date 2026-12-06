@@ -12,12 +12,13 @@ import {
   ScrollText,
   Settings,
   Ticket,
+  Trophy,
   Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { useAccess } from "@/hooks/use-access";
-import { useAllSales, useCampaigns, useContents, useEvents, useFinanceEntries, useMeetings, useProjects } from "@/hooks/use-data";
+import { useAllSales, useCampaigns, useContents, useEvents, useFinanceEntries, useMeetings, useProjects, useSportsTeams } from "@/hooks/use-data";
 import { byMonth } from "@/features/finance/utils";
 import { firstName, formatLongDate, formatMoney, formatShortMonth, greeting, parseDateOnly, todayDateOnly, daysBetween } from "@/lib/format";
 import { isDemoMode } from "@/lib/mode";
@@ -26,8 +27,9 @@ import { AREA_COLORS } from "@/components/layout/nav";
 import { ColumnChart } from "@/components/shared/column-chart";
 import { useAgenda } from "@/features/agenda/use-agenda";
 import { AGENDA_KINDS } from "@/features/agenda/agenda";
+import { CountUp } from "@/components/shared/count-up";
 import { Calendar3D } from "@/features/agenda/calendar-3d";
-import { HEALTH_LABELS, eventsArea, extensionArea, financeArea, marketingArea, meetingsArea, rafflesArea, type AreaKey, type AreaStatus, type Health } from "./panorama-rules";
+import { HEALTH_LABELS, eventsArea, extensionArea, financeArea, marketingArea, meetingsArea, rafflesArea, sportsArea, type AreaKey, type AreaStatus, type Health } from "./panorama-rules";
 import { PendingSection, RaffleTile, Tile, useActionTiles } from "./presidency-mobile";
 
 const WEEKDAY = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -56,6 +58,7 @@ const AREA_META: Record<AreaKey, { icon: LucideIcon; href: string }> = {
   marketing: { icon: Megaphone, href: "/marketing" },
   meetings: { icon: ClipboardList, href: "/secretaria" },
   extension: { icon: GraduationCap, href: "/extensao" },
+  sports: { icon: Trophy, href: "/esportes" },
 };
 
 const HEALTH_STYLES: Record<Health, { pill: string; dot: string; ring: string }> = {
@@ -99,7 +102,9 @@ function AreaCard({ area, index }: { area: AreaStatus; index: number }) {
         </span>
       </span>
       <span className="mt-4 block">
-        <span className="block font-display text-[32px] leading-none font-extrabold tnum">{area.headline}</span>
+        <span className="block font-display text-[32px] leading-none font-extrabold tnum">
+          <CountUp value={area.headline} />
+        </span>
         <span className="mt-1 block truncate text-[13px] text-fg-muted">{area.caption}</span>
       </span>
       <span className="mt-auto flex items-end justify-between gap-3 pt-3">
@@ -131,7 +136,7 @@ function areaFrom<T extends unknown[]>(title: string, queries: { [K in keyof T]:
   return build(...(queries.map((q) => q.data) as T));
 }
 
-function Panorama() {
+export function Panorama() {
   const access = useAccess();
   const has = access.canModule;
   const today = todayDateOnly();
@@ -143,6 +148,7 @@ function Panorama() {
   const contents = useContents(has("marketing"));
   const meetings = useMeetings(has("meetings"));
   const projects = useProjects(has("extension"));
+  const teams = useSportsTeams(has("sports"));
 
   const cards: (AreaStatus | { title: string; message: string })[] = [];
   if (has("campaigns")) cards.push(areaFrom("Rifas", [campaigns, sales], (c, s) => rafflesArea(today, c, s)));
@@ -151,8 +157,11 @@ function Panorama() {
   if (has("marketing")) cards.push(areaFrom("Marketing", [contents], (c) => marketingArea(today, c)));
   if (has("meetings")) cards.push(areaFrom("Secretaria", [meetings], (m) => meetingsArea(today, m)));
   if (has("extension")) cards.push(areaFrom("Ensino e Extensão", [projects], (p) => extensionArea(today, p)));
+  if (has("sports")) cards.push(areaFrom("Esportes", [teams], (t) => sportsArea(today, t)));
 
   const ready = cards.filter((c): c is AreaStatus => "health" in c);
+  const idle = ready.filter((c) => c.health === "idle");
+  const busy = cards.filter((c) => !("health" in c) || c.health !== "idle");
   const alerts = ready.filter((c) => c.health === "alert").length;
   const warns = ready.filter((c) => c.health === "warn").length;
 
@@ -174,24 +183,57 @@ function Panorama() {
       >
         Panorama da Atlética
       </SectionTitle>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-        {cards.map((c, i) => ("health" in c ? <AreaCard key={c.key} area={c} index={i} /> : <AreaPlaceholder key={c.title} {...c} />))}
-      </div>
+      {busy.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+          {busy.map((c, i) => ("health" in c ? <AreaCard key={c.key} area={c} index={i} /> : <AreaPlaceholder key={c.title} {...c} />))}
+        </div>
+      )}
+      {/* Áreas paradas viram uma faixa de chips: o espaço nobre fica com o que pede ação. */}
+      {idle.length > 0 && (
+        <div className={cn("flex flex-wrap items-center gap-2", busy.length > 0 && "mt-4")}>
+          <span className="mr-1 text-[13px] text-fg-subtle">Sem movimento agora:</span>
+          {idle.map((a) => {
+            const meta = AREA_META[a.key];
+            const Icon = meta.icon;
+            return (
+              <Link
+                key={a.key}
+                href={a.href}
+                title={a.reason}
+                className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line bg-surface px-3 text-[13px] text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
+              >
+                <Icon className="size-4 shrink-0" style={{ color: AREA_COLORS[meta.href] }} aria-hidden />
+                {a.title}
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
 
 /* ------------------------------ Dinheiro ------------------------------ */
 
-function MoneyChart() {
+export function MoneyChart() {
   const { data, isError } = useFinanceEntries();
-  const months = useMemo(() => byMonth(data ?? []).slice(-6), [data]);
+  // Últimos 6 meses, inclusive os sem movimento: o gráfico não "pula" meses e dá para comparar.
+  const months = useMemo(() => {
+    const found = new Map(byMonth(data ?? []).map((m) => [m.key, m]));
+    const now = new Date();
+    return Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      return found.get(key) ?? { key, year: d.getFullYear(), month: d.getMonth(), income: 0, expense: 0 };
+    });
+  }, [data]);
+  const withMovement = months.filter((m) => m.income > 0 || m.expense > 0).length;
   return (
     <section aria-labelledby="dinheiro" className="anim-rise rounded-[22px] border border-line bg-surface p-5" style={delay(420)}>
       <SectionTitle
         id="dinheiro"
         action={
-          <Link href="/financeiro" className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-gold-fg hover:underline">
+          <Link href="/financeiro" className="-mx-1.5 -my-2.5 inline-flex items-center gap-1 px-1.5 py-2.5 text-[13.5px] font-semibold text-gold-fg hover:underline">
             Abrir financeiro <ArrowRight className="size-4" aria-hidden />
           </Link>
         }
@@ -201,8 +243,8 @@ function MoneyChart() {
       {isError ? (
         <p className="py-10 text-center text-[14px] text-fg-muted">Não foi possível carregar o financeiro.</p>
       ) : !data ? (
-        <div className="h-[240px] animate-pulse rounded-2xl bg-surface-2" />
-      ) : months.length === 0 ? (
+        <div className="h-[200px] animate-pulse rounded-2xl bg-surface-2" />
+      ) : withMovement === 0 ? (
         <p className="py-10 text-center text-[14px] text-fg-muted">Ainda não há entradas ou saídas registradas.</p>
       ) : (
         <ColumnChart
@@ -214,6 +256,8 @@ function MoneyChart() {
           groups={months.map((m) => ({ label: `${formatShortMonth(m.year, m.month)}/${String(m.year).slice(2)}`, values: [m.income, m.expense] }))}
           format={formatMoney}
           extra={(g) => ({ label: "Sobrou no mês", value: formatMoney(g.values[0] - g.values[1]) })}
+          valueLabels
+          height={withMovement <= 2 ? 180 : 220}
         />
       )}
     </section>
@@ -231,7 +275,7 @@ function UpcomingDays() {
       <SectionTitle
         id="proximos-dias"
         action={
-          <Link href="/agenda" className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-gold-fg hover:underline">
+          <Link href="/agenda" className="-mx-1.5 -my-2.5 inline-flex items-center gap-1 px-1.5 py-2.5 text-[13.5px] font-semibold text-gold-fg hover:underline">
             Agenda <ArrowRight className="size-4" aria-hidden />
           </Link>
         }
@@ -258,7 +302,7 @@ function UpcomingDays() {
                 <Link href={item.href} className="group flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-surface-2">
                   <span className="grid w-12 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 py-1.5 leading-none">
                     <span className="font-mono text-[16px] font-bold">{String(d.getUTCDate()).padStart(2, "0")}</span>
-                    <span className="mt-0.5 text-[10px] font-bold tracking-wide text-gold-fg uppercase">{WEEKDAY[d.getUTCDay()].slice(0, 3)}</span>
+                    <span className="mt-0.5 text-[12px] leading-none font-bold tracking-wide text-gold-fg uppercase">{WEEKDAY[d.getUTCDay()].slice(0, 3)}</span>
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14.5px] font-semibold">{item.title}</span>
@@ -350,7 +394,7 @@ export function PresidencyDesktopHome({ actions }: { actions?: React.ReactNode }
 
       <section aria-labelledby="o-que-fazer">
         <SectionTitle id="o-que-fazer">O que você quer fazer?</SectionTitle>
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-[repeat(var(--cols),minmax(0,1fr))]" style={{ "--cols": tiles.length + (hasRaffle ? 2 : 0) } as React.CSSProperties}>
           {hasRaffle && <RaffleTile className="col-span-2 min-h-[180px]" />}
           {tiles.map((t, i) => (
             <Tile key={t.href} {...t} index={i} />
@@ -359,13 +403,15 @@ export function PresidencyDesktopHome({ actions }: { actions?: React.ReactNode }
       </section>
 
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)]">
-        <Panorama />
-        <PendingSection limit={5} className="[&_h2]:text-[24px]" />
-      </div>
-
-      <div className={cn("grid grid-cols-1 gap-6", hasFinance && "xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]")}>
-        {hasFinance && <MoneyChart />}
-        <UpcomingDays />
+        <div className="flex min-w-0 flex-col gap-8">
+          <Panorama />
+          {hasFinance && <MoneyChart />}
+        </div>
+        {/* "Próximos dias" sobe para a coluna do "Precisa de você", que costuma ter pouco conteúdo. */}
+        <div className="flex min-w-0 flex-col gap-6">
+          <PendingSection limit={5} className="[&_h2]:text-[24px]" />
+          <UpcomingDays />
+        </div>
       </div>
 
       <section aria-labelledby="mes">

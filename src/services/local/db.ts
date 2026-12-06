@@ -7,6 +7,7 @@
  * Cloud Firestore.
  */
 import { buildSeed, DEMO_DB_VERSION, type DemoDB } from "@/data/demo/seed";
+import { assertNotViewOnly } from "../view-as-guard";
 
 const STORAGE_KEY = "central-yawara:demo-db";
 
@@ -26,7 +27,11 @@ function load(): DemoDB {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as DemoDB;
-        if (parsed.version === DEMO_DB_VERSION) return parsed;
+        if (parsed.version === DEMO_DB_VERSION) {
+          // Dados salvos antes das pastas de documentos: começam sem pastas (nada é perdido).
+          parsed.documentFolders ??= [];
+          return parsed;
+        }
       }
     } catch {
       // Dados corrompidos ou de outra versão: recria a demonstração.
@@ -57,6 +62,8 @@ export function getDB(): DemoDB {
  * permissão), nada é gravado — como uma transação.
  */
 export function commit<T>(mutate: (db: DemoDB) => T): T {
+  // "Ver como" somente leitura: nada é gravado.
+  assertNotViewOnly();
   const draft = structuredClone(getDB());
   const result = mutate(draft);
   db = draft;

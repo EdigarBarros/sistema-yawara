@@ -3,6 +3,9 @@
 import type { ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SelectMenu } from "@/components/ui/select-menu";
+import { useGlide } from "@/hooks/use-glide";
+import { swap } from "@/lib/transition";
 
 export function SearchInput({
   value,
@@ -63,8 +66,11 @@ export function FilterChips<T extends string>({
   ariaLabel: string;
   className?: string;
 }) {
+  // A pílula desliza até o filtro escolhido e a lista se reorganiza animada (itens com `vt-item`).
+  const [glideRef, glideStyle] = useGlide<HTMLDivElement>();
   return (
-    <div role="group" aria-label={ariaLabel} className={cn("flex flex-wrap gap-1.5", className)}>
+    <div ref={glideRef} role="group" aria-label={ariaLabel} className={cn("relative flex flex-wrap gap-1.5", className)}>
+      <span aria-hidden className="glide rounded-lg border border-line-strong bg-surface-3" style={glideStyle} />
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -72,15 +78,16 @@ export function FilterChips<T extends string>({
             key={o.value}
             type="button"
             aria-pressed={active}
-            onClick={() => onChange(o.value)}
+            data-glide-active={active || undefined}
+            onClick={() => !active && swap(() => onChange(o.value))}
             className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors [&_svg]:size-3.5",
-              active ? "border-line-strong bg-surface-3 text-fg" : "border-line text-fg-muted hover:border-line-strong hover:text-fg",
+              "relative inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors duration-300 [&_svg]:size-3.5",
+              active ? "border-transparent text-fg" : "border-line text-fg-muted hover:border-line-strong hover:text-fg",
             )}
           >
             {o.icon}
             {o.label}
-            {o.count !== undefined && <span className={cn("font-mono text-[11px]", active ? "text-gold-fg" : "text-fg-subtle")}>{o.count}</span>}
+            {o.count !== undefined && <span className={cn("count", active ? "text-gold-fg" : o.count === 0 ? "text-fg-subtle/60" : "text-fg-subtle")}>{o.count}</span>}
           </button>
         );
       })}
@@ -107,21 +114,5 @@ export function FilterSelect({
   label: string;
   className?: string;
 }) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={cn(
-        "h-9 w-full min-w-0 rounded-lg sm:w-auto sm:max-w-full border border-line-strong bg-sunken pr-8 pl-3 text-[13px] text-fg focus:border-gold/60 focus:outline-none",
-        className,
-      )}
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
+  return <SelectMenu variant="filter" aria-label={label} value={value} onChange={onChange} options={options} className={cn("sm:max-w-full", className)} />;
 }

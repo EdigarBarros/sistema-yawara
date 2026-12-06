@@ -22,6 +22,7 @@ import { ChoiceCards, Field, Input, Segmented, Select, Textarea } from "@/compon
 import { FilePicker, MemberSelect } from "@/components/shared/pickers";
 import { FormAlert } from "@/components/shared/form-alert";
 import { RAFFLE_INCOME_HELP, RECEIPT_ACCEPT, RECEIPT_HINT } from "./receipt";
+import { UnsavedNote } from "@/components/shared/unsaved";
 
 /** Maior valor aceito pelo servidor: R$ 10.000.000,00 (em centavos). */
 const MAX_AMOUNT = 1_000_000_000;
@@ -156,10 +157,11 @@ function EntryFormBody({ onOpenChange, type = "income", entry, onSaved }: Props)
       description={isDemoMode ? "Valores de demonstração. Nenhuma transação real é processada." : "Registro interno do Financeiro. Nenhuma transação bancária é processada pela Central."}
       footer={
         <>
+          {!!entry && <UnsavedNote dirty={formState.isDirty} />}
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button variant="primary" onClick={onSubmit} loading={save.pending}>
+          <Button variant="primary" disabled={!!entry && !formState.isDirty} onClick={onSubmit} loading={save.pending}>
             {entry ? "Salvar alterações" : `Registrar ${label}`}
           </Button>
         </>

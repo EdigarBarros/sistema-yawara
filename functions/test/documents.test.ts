@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { DocumentCategory, InstitutionalDocument } from "@/types";
 import { documentsActions, newDocumentId } from "../src/modules/documents";
+import { SUPPORT_ROLE_ID, supportRoleDefinition } from "@/lib/support";
 import { systemActions } from "../src/modules/system";
 import { auditFor, bucket, caller, createMember, db, expectCode, resetEmulators, seedPeople, seedStructure } from "./helpers";
 
@@ -441,5 +442,82 @@ describe("edição, situação e arquivamento", () => {
   it("documento inexistente", async () => {
     await expectCode(documents("archive", "sec", { id: "nao-existe" }), "not_found");
     await expectCode(documents("archive", "sec", { id: "../x" }), "invalid");
+  });
+});
+
+describe("exclusão de vez (Suporte do sistema)", () => {
+  it("só o suporte exclui: documento, índice de busca e arquivos somem; fica a auditoria", async () => {
+    await db.doc(`roles/${SUPPORT_ROLE_ID}`).set({ ...supportRoleDefinition(), createdAt: "2026-10-14T12:00:00.000Z", updatedAt: "2026-10-14T12:00:00.000Z" });
+    await createMember("sup", "Suporte Teste", SUPPORT_ROLE_ID);
+    const ticket = await stage("sec", PDF);
+    const d = await createDoc("sec", {}, ticket.uploadId);
+    const path = d.versions[0].file!.path!;
+
+    await expectCode(documents("remove", "pres", { id: d.id }), "forbidden");
+    await expectCode(documents("remove", "sec", { id: d.id }), "forbidden");
+
+    await documents("remove", "sup", { id: d.id });
+    expect((await db.doc(`documents/${d.id}`).get()).exists).toBe(false);
+    expect((await db.doc(`searchIndex/document__${d.id}`).get()).exists).toBe(false);
+    expect(await exists(path)).toBe(false);
+    expect((await auditFor(d.id)).some((a) => a.action === "documents.remove")).toBe(true);
+    await expectCode(documents("remove", "sup", { id: d.id }), "not_found");
+  });
+});
+
+describe("pastas", () => {
+  it("cria pasta e subpasta em Contratos, coloca e move documentos; recusa pasta de outra categoria", async () => {
+    const pasta = await documents<{ id: string; name: string; parentId: string | null; createdBy: string }>("createFolder", "evt", { name: " Locações  2026 ", categoryId: "contratos" });
+    expect(pasta).toMatchObject({ name: "Locações 2026", parentId: null, createdBy: "evt" });
+    const sub = await documents<{ id: string; parentId: string }>("createFolder", "evt", { name: "Calourada", categoryId: "contratos", parentId: pasta.id });
+    expect(sub.parentId).toBe(pasta.id);
+    await expectCode(documents("createFolder", "evt", { name: "locações 2026", categoryId: "contratos" }), "conflict");
+    await expectCode(documents("createFolder", "evt", { name: "Errada", categoryId: "estatuto", parentId: pasta.id }), "invalid");
+    await expectCode(documents("createFolder", "ass", { name: "Do assessor", categoryId: "contratos" }), "forbidden");
+
+    const d = await createDoc("evt", { categoryId: "contratos", folderId: sub.id, departmentId: "eventos", access: ALL });
+    expect(d.folderId).toBe(sub.id);
+    await expectCode(createDoc("evt", { categoryId: "estatuto", folderId: sub.id, departmentId: "eventos", access: ALL }), "invalid");
+
+    const moved = await documents<InstitutionalDocument>("update", "evt", { id: d.id, input: { folderId: pasta.id } });
+    expect(moved.folderId).toBe(pasta.id);
+    expect(moved.history.at(-1)?.summary).toBe("Documento movido para a pasta Locações 2026");
+    const recat = await documents<InstitutionalDocument>("update", "evt", { id: d.id, input: { categoryId: "propostas" } });
+    expect(recat.folderId).toBeNull();
+    expect((await auditFor(pasta.id)).map((a) => a.action)).toContain("documents.createFolder");
+  });
+
+  it("renomear/apagar: só quem criou ou documents.admin; apagar só pasta vazia (contando arquivados)", async () => {
+    const pasta = await documents<{ id: string }>("createFolder", "evt", { name: "Fornecedores", categoryId: "contratos" });
+    await expectCode(documents("renameFolder", "fin", { id: pasta.id, name: "Outro" }), "forbidden");
+    expect((await documents<{ name: string }>("renameFolder", "sec", { id: pasta.id, name: "Fornecedores 2026" })).name).toBe("Fornecedores 2026");
+
+    const d = await createDoc("evt", { categoryId: "contratos", folderId: pasta.id, departmentId: "eventos", access: ALL });
+    await documents("archive", "evt", { id: d.id });
+    await expectCode(documents("deleteFolder", "evt", { id: pasta.id }), "conflict");
+    await documents("restore", "evt", { id: d.id });
+    await documents("update", "evt", { id: d.id, input: { folderId: null } });
+
+    const sub = await documents<{ id: string }>("createFolder", "evt", { name: "Sub", categoryId: "contratos", parentId: pasta.id });
+    await expectCode(documents("deleteFolder", "evt", { id: pasta.id }), "conflict");
+    await expectCode(documents("deleteFolder", "fin", { id: sub.id }), "forbidden");
+    await documents("deleteFolder", "evt", { id: sub.id });
+    await documents("deleteFolder", "evt", { id: pasta.id });
+    expect((await db.doc(`documentFolders/${pasta.id}`).get()).exists).toBe(false);
+  });
+});
+
+describe("apagar categoria", () => {
+  it("recusa categoria com documento (mesmo arquivado); apaga categoria vazia e as pastas dela", async () => {
+    const d = await createDoc("sec", { categoryId: "outros" });
+    await documents("archive", "sec", { id: d.id });
+    await expectCode(system("deleteDocumentCategory", "pres", { id: "outros" }), "conflict");
+
+    const folder = await documents<{ id: string }>("createFolder", "sec", { name: "Antigos", categoryId: "certificados" });
+    await expectCode(system("deleteDocumentCategory", "fin", { id: "certificados" }), "forbidden");
+    await system("deleteDocumentCategory", "pres", { id: "certificados" });
+    expect((await db.doc("documentCategories/certificados").get()).exists).toBe(false);
+    expect((await db.doc(`documentFolders/${folder.id}`).get()).exists).toBe(false);
+    expect((await auditFor("certificados")).map((a) => a.action)).toContain("settings.deleteDocumentCategory");
   });
 });
