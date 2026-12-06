@@ -127,7 +127,7 @@ export function ColumnChart({ title, series, groups, format, extra, height = 240
         </div>
       ) : (
         <div className="relative">
-          <svg width={width} height={height} role="img" aria-label={title} className="block max-w-full" fontFamily="var(--font-sans), system-ui, sans-serif">
+          <svg width={width} height={height} role="img" aria-label={title} className="block max-w-full" style={{ fontFamily: "var(--font-sans), system-ui, sans-serif" }}>
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />

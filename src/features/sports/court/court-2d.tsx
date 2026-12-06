@@ -157,7 +157,7 @@ export function Court2D({
     <svg
       ref={svg}
       viewBox={`0 0 ${L + pad * 2} ${W + pad * 2}`}
-      className="block h-full w-full touch-none select-none"
+      className="block h-full w-full touch-none font-sans select-none"
       role="img"
       aria-label={`Quadra de ${r.label.toLowerCase()} vista de cima com ${players.length} titulares`}
       onPointerMove={(e) => {
