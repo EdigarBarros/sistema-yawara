@@ -26,7 +26,11 @@ function load(): DemoDB {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as DemoDB;
-        if (parsed.version === DEMO_DB_VERSION) return parsed;
+        if (parsed.version === DEMO_DB_VERSION) {
+          // Dados salvos antes das pastas de documentos: começam sem pastas (nada é perdido).
+          parsed.documentFolders ??= [];
+          return parsed;
+        }
       }
     } catch {
       // Dados corrompidos ou de outra versão: recria a demonstração.

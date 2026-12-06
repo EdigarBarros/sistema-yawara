@@ -88,6 +88,10 @@ const ACTION_LABELS: Record<string, string> = {
   setModuleEnabled: "Módulo ativado ou desativado",
   createDocumentCategory: "Categoria de documento criada",
   renameDocumentCategory: "Categoria de documento renomeada",
+  deleteDocumentCategory: "Categoria de documento apagada",
+  createFolder: "Pasta de documentos criada",
+  renameFolder: "Pasta de documentos renomeada",
+  deleteFolder: "Pasta de documentos apagada",
   createFinanceCategory: "Categoria financeira criada",
   renameFinanceCategory: "Categoria financeira renomeada",
   // Demonstração (históricos dos registros)

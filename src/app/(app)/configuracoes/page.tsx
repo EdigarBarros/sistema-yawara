@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Building2, Database, FolderTree, Info, KeyRound, Landmark, LayoutGrid, Palette, Pencil, Plus, RotateCcw, Server, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
+import { ArrowRight, Building2, Database, FolderTree, Info, KeyRound, Landmark, LayoutGrid, Palette, Pencil, Plus, RotateCcw, Server, ShieldCheck, SlidersHorizontal, Trash2, Wallet } from "lucide-react";
 import type { EntryType, InstitutionSettings, ModuleKey } from "@/types";
 import { services } from "@/services";
 import { useAccess } from "@/hooks/use-access";
@@ -207,12 +207,15 @@ function CategoryList({
   editable,
   onAdd,
   onRename,
+  onDelete,
   addLabel,
 }: {
   items: { id: string; name: string; tag?: string }[];
   editable: boolean;
   onAdd: (name: string) => Promise<unknown>;
   onRename: (id: string, name: string) => Promise<unknown>;
+  /** Quando presente, mostra o botão de apagar. */
+  onDelete?: (item: { id: string; name: string }) => void;
   addLabel: string;
 }) {
   const [name, setName] = useState("");
@@ -252,6 +255,11 @@ function CategoryList({
                     <Pencil />
                   </Button>
                 )}
+                {editable && onDelete && (
+                  <Button size="icon-sm" variant="ghost" aria-label={`Apagar ${c.name}`} onClick={() => onDelete(c)}>
+                    <Trash2 />
+                  </Button>
+                )}
               </>
             )}
           </li>
@@ -285,10 +293,21 @@ function DocumentCategoriesSection() {
   const { data, isError, error, refetch } = useDocumentCategories();
   const add = useAction((name: string) => services.settings.createDocumentCategory(name), { success: "Categoria criada" });
   const rename = useAction((id: string, name: string) => services.settings.renameDocumentCategory(id, name), { success: "Categoria renomeada" });
+  const remove = useAction((id: string) => services.settings.deleteDocumentCategory(id), { success: "Categoria apagada" });
+  const onDelete = async (c: { id: string; name: string }) => {
+    const ok = await confirmAction({
+      title: `Apagar a categoria “${c.name}”?`,
+      description:
+        "Só categorias sem documentos (contando os arquivados) podem ser apagadas — mude a categoria dos documentos antes. As pastas vazias da categoria são apagadas junto. Nenhum documento é apagado.",
+      confirmLabel: "Apagar categoria",
+      tone: "danger",
+    });
+    if (ok) await remove.runSafe(c.id);
+  };
   return (
     <Panel title="Categorias de documentos" description="Usadas na biblioteca de Documentos.">
       {data ? (
-        <CategoryList items={data} editable={access.can("settings.edit")} onAdd={add.run} onRename={rename.run} addLabel="Nova categoria de documento" />
+        <CategoryList items={data} editable={access.can("settings.edit")} onAdd={add.run} onRename={rename.run} onDelete={onDelete} addLabel="Nova categoria de documento" />
       ) : isError ? (
         <ErrorState message={errorMessage(error, "Não foi possível carregar as categorias.")} onRetry={() => void refetch()} />
       ) : (

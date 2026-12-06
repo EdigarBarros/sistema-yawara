@@ -7,6 +7,7 @@
  * uma barreira de segurança.
  */
 import type {
+  DocumentFolder,
   AtleticaEvent,
   Campaign,
   ContentItem,
@@ -120,6 +121,11 @@ export function canArchiveDocument(ctx: AccessContext, doc: InstitutionalDocumen
  */
 export function canMarkDocumentCurrent(ctx: AccessContext, doc: Pick<InstitutionalDocument, "createdBy">) {
   return doc.createdBy === ctx.user.id || hasPermission(ctx, "documents.approve");
+}
+
+/** Renomear ou apagar uma pasta de documentos: quem a criou ou documents.admin. */
+export function canManageDocumentFolder(ctx: AccessContext, folder: Pick<DocumentFolder, "createdBy">) {
+  return folder.createdBy === ctx.user.id || hasPermission(ctx, "documents.admin");
 }
 
 /* ------------------------------- Reuniões ------------------------------- */

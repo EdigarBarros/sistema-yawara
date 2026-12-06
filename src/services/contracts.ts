@@ -31,6 +31,7 @@ import type {
   DateOnly,
   Department,
   DocumentCategory,
+  DocumentFolder,
   DocumentStatus,
   EntryStatus,
   EntryType,
@@ -303,6 +304,8 @@ export interface DocumentInput {
   name: string;
   description: string;
   categoryId: ID;
+  /** Pasta da categoria (`null` = raiz da categoria). */
+  folderId?: ID | null;
   departmentId: ID;
   access: Audience;
   status: Exclude<DocumentStatus, "archived">;
@@ -323,6 +326,12 @@ export interface DocumentService {
   restore(id: ID): Promise<InstitutionalDocument>;
   /** Suporte do sistema: exclui o documento e os arquivos de todas as versões. Não tem volta. */
   remove(id: ID): Promise<void>;
+  /** Pastas de todas as categorias (visíveis a qualquer integrante com acesso a Documentos). */
+  listFolders(): Promise<DocumentFolder[]>;
+  createFolder(input: { name: string; categoryId: ID; parentId?: ID | null }): Promise<DocumentFolder>;
+  renameFolder(id: ID, name: string): Promise<DocumentFolder>;
+  /** Só apaga pasta vazia (sem subpastas e sem documentos, inclusive arquivados). */
+  deleteFolder(id: ID): Promise<void>;
 }
 
 /* ------------------------------- Reuniões ------------------------------- */
@@ -485,6 +494,8 @@ export interface SettingsService {
   setModuleEnabled(module: ModuleKey, enabled: boolean): Promise<SystemSettings>;
   createDocumentCategory(name: string): Promise<DocumentCategory>;
   renameDocumentCategory(id: ID, name: string): Promise<DocumentCategory>;
+  /** Só apaga categoria sem documentos (inclusive arquivados); as pastas vazias dela vão junto. */
+  deleteDocumentCategory(id: ID): Promise<void>;
   createFinanceCategory(name: string, type: EntryType): Promise<FinanceCategory>;
   renameFinanceCategory(id: ID, name: string): Promise<FinanceCategory>;
   /** Apaga as alterações feitas no navegador e recria os dados de demonstração. */

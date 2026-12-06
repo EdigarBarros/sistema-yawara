@@ -10,6 +10,7 @@ import type {
   ContentItem,
   Department,
   DocumentCategory,
+  DocumentFolder,
   ExtensionProject,
   SportTeam,
   FinanceCategory,
@@ -25,7 +26,7 @@ import { audience, createClock, createRng, type Clock } from "./helpers";
 import { buildDepartments, buildMembers, buildRoles, DEP, USR } from "./organization";
 import { buildCampaigns, buildSales, CMP } from "./campaigns";
 import { buildEvents, EVT } from "./events";
-import { buildDocumentCategories, buildDocuments, DOC } from "./documents";
+import { buildDocumentCategories, buildDocumentFolders, buildDocuments, DOC } from "./documents";
 import { buildMeetings } from "./meetings";
 import { buildFinanceCategories, buildFinanceEntries } from "./finance";
 import { buildContents } from "./marketing";
@@ -45,6 +46,7 @@ export interface DemoDB {
   sales: Sale[];
   events: AtleticaEvent[];
   documentCategories: DocumentCategory[];
+  documentFolders: DocumentFolder[];
   documents: InstitutionalDocument[];
   meetings: Meeting[];
   financeCategories: FinanceCategory[];
@@ -124,6 +126,7 @@ export function buildSeed(now = new Date(), seed = 2026): DemoDB {
     sales: buildSales(rng, clock),
     events: buildEvents(clock),
     documentCategories: buildDocumentCategories(),
+    documentFolders: buildDocumentFolders(clock),
     documents: buildDocuments(clock),
     meetings: buildMeetings(clock),
     financeCategories: buildFinanceCategories(),

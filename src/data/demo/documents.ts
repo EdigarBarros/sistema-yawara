@@ -1,4 +1,4 @@
-import type { DocumentCategory, InstitutionalDocument } from "@/types";
+import type { DocumentCategory, DocumentFolder, InstitutionalDocument } from "@/types";
 import { audience, h, type Clock } from "./helpers";
 import { DEP, ROLE, USR } from "./organization";
 import { EVT } from "./events";
@@ -48,6 +48,22 @@ export function buildDocumentCategories(): DocumentCategory[] {
     { id: DOC_CAT.certificados, name: "Certificados" },
     { id: DOC_CAT.identidade, name: "Identidade visual" },
     { id: DOC_CAT.outros, name: "Outros" },
+  ];
+}
+
+export const DOC_FOLDER = {
+  locacoes: "dfol-locacoes",
+  calourada: "dfol-locacoes-calourada",
+  parcerias: "dfol-parcerias",
+} as const;
+
+/** Pastas de exemplo em "Contratos" (uma com subpasta). */
+export function buildDocumentFolders(clock: Clock): DocumentFolder[] {
+  const at = clock.at(-5, 9, 0);
+  return [
+    { id: DOC_FOLDER.locacoes, name: "Locação de espaços", categoryId: DOC_CAT.contratos, parentId: null, createdBy: USR.bruno, createdAt: at },
+    { id: DOC_FOLDER.calourada, name: "Calourada", categoryId: DOC_CAT.contratos, parentId: DOC_FOLDER.locacoes, createdBy: USR.bruno, createdAt: at },
+    { id: DOC_FOLDER.parcerias, name: "Parcerias e patrocínios", categoryId: DOC_CAT.contratos, parentId: null, createdBy: USR.caio, createdAt: at },
   ];
 }
 
@@ -121,7 +137,7 @@ export function buildDocuments(clock: Clock): InstitutionalDocument[] {
     }),
     doc(clock, {
       id: DOC.contratoEspaco, name: "Contrato de locação de espaço — Calourada (exemplo)", description: "Contrato ilustrativo com valores fictícios.",
-      categoryId: DOC_CAT.contratos, departmentId: DEP.eventos, access: audience.roles(ROLE.presidente, ROLE.vice, ROLE.financeiro, ROLE.eventos), status: "current",
+      categoryId: DOC_CAT.contratos, folderId: DOC_FOLDER.calourada, departmentId: DEP.eventos, access: audience.roles(ROLE.presidente, ROLE.vice, ROLE.financeiro, ROLE.eventos), status: "current",
       versions: [{ version: 1, file: pdf("contrato-espaco-calourada.pdf", 205), uploadedBy: USR.bruno, uploadedAt: clock.at(-4, 10, 30) }],
       links: { eventId: EVT.calourada },
       createdBy: USR.bruno, createdAt: clock.at(-4, 10, 30),

@@ -208,6 +208,37 @@ export const systemActions = {
     },
   }),
 
+  deleteDocumentCategory: mutation({
+    module: "system",
+    schema: z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, "Categoria inválida.") }),
+    async run(tx, actor, input, ctx) {
+      actor = actor!;
+      requirePermission(actor, "settings.edit", "Seu perfil não pode alterar categorias.");
+      const snap = requireDoc(await tx.get(db.doc(`documentCategories/${input.id}`)), "Categoria");
+      const name = String(snap.data()!.name ?? "");
+      // Conta todos os documentos da categoria (inclusive arquivados e os que a pessoa não vê).
+      const [docs, folders] = await Promise.all([
+        tx.get(db.collection("documents").where("categoryId", "==", input.id).count()),
+        tx.get(db.collection("documentFolders").where("categoryId", "==", input.id)),
+      ]);
+      const inUse = docs.data().count;
+      if (inUse > 0) {
+        fail("conflict", `Esta categoria tem ${inUse} documento${inUse > 1 ? "s" : ""} (contando os arquivados). Mude a categoria deles antes de apagá-la.`);
+      }
+      tx.delete(snap.ref);
+      // Sem documentos na categoria, as pastas dela estão vazias: saem junto.
+      for (const f of folders.docs) tx.delete(f.ref);
+      auditInTx(
+        tx,
+        { uid: actor.uid, name: actor.name },
+        { action: "settings.deleteDocumentCategory", module: "settings", resourceType: "documentCategory", resourceId: input.id, summary: `Categoria de documento apagada: ${name}`, details: { folders: folders.size } },
+        ctx.requestId,
+        ctx.now,
+      );
+      return { id: input.id };
+    },
+  }),
+
   createFinanceCategory: mutation({
     module: "system",
     schema: z.object({ name: categoryName, type: z.enum(["income", "expense"]) }),

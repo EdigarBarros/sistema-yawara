@@ -5,7 +5,8 @@ import type { Audience, InstitutionalDocument } from "@/types";
 import { services } from "@/services";
 import { useAccess } from "@/hooks/use-access";
 import { useAction } from "@/hooks/use-action";
-import { useDirectory, useDocumentCategories } from "@/hooks/use-data";
+import { useDirectory, useDocumentCategories, useDocumentFolders } from "@/hooks/use-data";
+import { folderOptions } from "@/lib/document-folders";
 import { errorMessage } from "@/lib/notify";
 import { canMarkDocumentCurrent } from "@/lib/policies";
 import { Button } from "@/components/ui/button";
@@ -46,10 +47,12 @@ export const EditDocumentDialog = wrap(function EditBody({ onOpenChange, doc }: 
   // "Vigente" exige documents.approve ou ser quem criou (o servidor confere de novo).
   const canValidate = !!ctx && canMarkDocumentCurrent(ctx, doc);
   const { data: categories, isError: categoriesFailed } = useDocumentCategories();
+  const { data: folders } = useDocumentFolders();
   const [form, setForm] = useState({
     name: doc.name,
     description: doc.description,
     categoryId: doc.categoryId,
+    folderId: doc.folderId ?? "",
     departmentId: doc.departmentId,
     status: doc.status === "archived" ? "current" : doc.status,
   });
@@ -58,7 +61,8 @@ export const EditDocumentDialog = wrap(function EditBody({ onOpenChange, doc }: 
   // Os valores vão como argumentos: um reenvio após falha de conexão só reaproveita a requisição se nada mudou.
   const save = useAction(
     (values: typeof form) => {
-      const { status, ...rest } = values;
+      const { status, folderId, ...fields } = values;
+      const rest = { ...fields, folderId: folderId || null };
       return services.documents.update(doc.id, doc.status === "archived" ? rest : { ...rest, status: status as "current" | "draft" });
     },
     { success: "Informações atualizadas", silentError: true },
@@ -99,10 +103,20 @@ export const EditDocumentDialog = wrap(function EditBody({ onOpenChange, doc }: 
           <Textarea rows={3} value={form.description} onChange={set("description")} />
         </Field>
         <Field label="Categoria" required error={categoriesFailed ? "Não foi possível carregar as categorias. Feche e abra o formulário para tentar de novo." : undefined}>
-          <Select value={form.categoryId} onChange={set("categoryId")}>
+          <Select value={form.categoryId} onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value, folderId: "" }))}>
             {categories?.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Pasta" optional>
+          <Select value={form.folderId} onChange={set("folderId")}>
+            <option value="">Sem pasta (raiz da categoria)</option>
+            {folderOptions(folders ?? [], form.categoryId).map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
               </option>
             ))}
           </Select>
