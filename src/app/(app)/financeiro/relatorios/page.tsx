@@ -16,7 +16,7 @@ import { downloadBlob, slugify } from "@/lib/export/common";
 import { errorMessage, notifyError, notifySuccess } from "@/lib/notify";
 import { isDemoMode } from "@/lib/mode";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, Select } from "@/components/ui/form";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Panel, Stat } from "@/components/shared/page";
 import { FilterSelect } from "@/components/shared/filters";
@@ -181,7 +181,7 @@ export default function FinanceReportsPage() {
       <section className="mb-4 rounded-xl border border-line bg-surface p-4 sm:p-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Período">
-            <select
+            <Select
               value={preset}
               onChange={(e) => {
                 const p = e.target.value as Preset;
@@ -195,7 +195,7 @@ export default function FinanceReportsPage() {
               <option value="semester">Últimos 6 meses</option>
               <option value="year">Este ano</option>
               <option value="custom">Personalizado</option>
-            </select>
+            </Select>
           </Field>
           <Field label="De">
             <Input

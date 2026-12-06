@@ -38,7 +38,7 @@ import { summarizeFinance } from "@/features/finance/utils";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/form";
+import { Input, Select } from "@/components/ui/form";
 import { Progress } from "@/components/ui/misc";
 import { DetailList, Panel, Stat } from "@/components/shared/page";
 import { DataTable, type Column } from "@/components/shared/data-table";
@@ -325,7 +325,7 @@ function SuppliersSection({ event, editable }: { event: AtleticaEvent; editable:
                 </p>
               </div>
               {editable ? (
-                <select
+                <Select
                   aria-label={`Situação de ${s.name}`}
                   value={s.status}
                   onChange={(e) => update.runSafe(s.id, e.target.value as Supplier["status"])}
@@ -336,7 +336,7 @@ function SuppliersSection({ event, editable }: { event: AtleticaEvent; editable:
                       {m.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : (
                 <StatusBadge meta={SUPPLIER_STATUS[s.status]} />
               )}
@@ -413,7 +413,7 @@ export function TasksTab({ event }: { event: AtleticaEvent }) {
       header: "Situação",
       cell: (t) =>
         editable || (t.responsibleId === access.user?.id && event.status !== "cancelled") ? (
-          <select
+          <Select
             aria-label={`Situação de ${t.title}`}
             value={t.status}
             onClick={(e) => e.stopPropagation()}
@@ -425,7 +425,7 @@ export function TasksTab({ event }: { event: AtleticaEvent }) {
                 {TASK_STATUS[s].label}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
           <StatusBadge meta={TASK_STATUS[t.status]} />
         ),

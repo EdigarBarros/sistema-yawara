@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FilterChips } from "@/components/shared/filters";
 import { EmptyState } from "@/components/shared/states";
+import { Select } from "@/components/ui/form";
 
 export const CELL_STYLES: Record<NumberStatus, string> = {
   available: "border-line bg-sunken text-fg-muted hover:border-gold/60 hover:text-fg",
@@ -223,7 +224,7 @@ export function RaffleBoard({
             <span className="tnum font-mono">
               {visible[0] && padNumber(visible[0].number, total)}–{visible.at(-1) && padNumber(visible.at(-1)!.number, total)}
             </span>
-            <select
+            <Select
               aria-label="Trecho da grade"
               value={currentBlock}
               onChange={(e) => setBlock(Number(e.target.value))}
@@ -234,7 +235,7 @@ export function RaffleBoard({
                   Trecho {i + 1} de {blocks}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
       </div>

@@ -16,7 +16,7 @@ import { isDemoMode, isFirebaseMode } from "@/lib/mode";
 import { errorMessage } from "@/lib/notify";
 import { cn, matchesQuery } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Segmented } from "@/components/ui/form";
+import { Segmented, Select } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 import { Sheet, SheetContent } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menu";
@@ -381,13 +381,13 @@ function PermissionsTab() {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
       <nav aria-label="Cargos" className="rounded-xl border border-line bg-surface p-2 lg:self-start">
-        <select value={roleId} onChange={(e) => setRoleId(e.target.value)} aria-label="Cargo" className="h-10 w-full rounded-lg border border-line-strong bg-sunken px-3 text-[14px] lg:hidden">
+        <Select value={roleId} onChange={(e) => setRoleId(e.target.value)} aria-label="Cargo" className="h-10 w-full rounded-lg border border-line-strong bg-sunken px-3 text-[14px] lg:hidden">
           {dir.roles.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}
             </option>
           ))}
-        </select>
+        </Select>
         <ul className="hidden space-y-0.5 lg:block">
           {dir.departments.map((d) => (
             <li key={d.id}>

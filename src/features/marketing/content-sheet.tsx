@@ -26,6 +26,7 @@ import { HistoryTimeline } from "@/components/shared/history";
 import { DemoNotice } from "@/components/shared/states";
 import { confirmAction } from "@/components/shared/confirm";
 import { CONTENT_SCOPE_LABELS, ContentFormDialog } from "./content-form-dialog";
+import { Select } from "@/components/ui/form";
 
 /** Linha do tempo das etapas de produção. */
 function FlowTrack({ status }: { status: ContentStatus }) {
@@ -103,7 +104,7 @@ export function ContentSheet({ item, onOpenChange }: { item: ContentItem | null;
                 <label htmlFor="move-to" className="text-[12.5px] text-fg-muted">
                   Alterar etapa:
                 </label>
-                <select
+                <Select
                   id="move-to"
                   value=""
                   onChange={(e) => e.target.value && goTo(e.target.value as ContentStatus)}
@@ -115,7 +116,7 @@ export function ContentSheet({ item, onOpenChange }: { item: ContentItem | null;
                       {CONTENT_STATUS[s].label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             )}
             {lockedByApproval && (

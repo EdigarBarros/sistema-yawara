@@ -20,7 +20,7 @@ import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { errorMessage, notifyError, notifySuccess } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
-import { ChoiceCards, Field, Input, Switch } from "@/components/ui/form";
+import { ChoiceCards, Field, Input, Select, Switch } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 import { DetailList, PageHeader, Panel } from "@/components/shared/page";
 import { DemoNotice, ErrorState, InlineLoader, RestrictedState } from "@/components/shared/states";
@@ -652,13 +652,13 @@ export default function SettingsPage() {
       />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
         <nav aria-label="Seções" className="lg:self-start">
-          <select value={current} onChange={(e) => router.replace(`${pathname}?secao=${e.target.value}`)} aria-label="Seção" className="h-10 w-full rounded-lg border border-line-strong bg-sunken px-3 text-[14px] lg:hidden">
+          <Select value={current} onChange={(e) => router.replace(`${pathname}?secao=${e.target.value}`)} aria-label="Seção" className="h-10 w-full rounded-lg border border-line-strong bg-sunken px-3 text-[14px] lg:hidden">
             {visible.map((s) => (
               <option key={s.key} value={s.key}>
                 {s.label}
               </option>
             ))}
-          </select>
+          </Select>
           <ul className="hidden space-y-0.5 lg:block">
             {visible.map((s) => {
               const Icon = s.icon;
