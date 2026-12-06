@@ -52,8 +52,11 @@ export function DocShelfCard({ doc, categoryName }: { doc: InstitutionalDocument
             <StatusBadge meta={DOCUMENT_STATUS[doc.status]} />
             {doc.sample && <DemoTag />}
           </span>
-          <span className="mt-2 line-clamp-2 block font-display text-[18px] leading-tight font-bold">{doc.name}</span>
-          <span className="mt-1 line-clamp-2 block text-[12.5px] text-fg-muted">{doc.description}</span>
+          {/* Altura reservada para 2 linhas de nome e de descrição: cartões da estante ficam iguais com ou sem descrição. */}
+          <span title={doc.name} className="mt-2 line-clamp-2 block min-h-[2.5em] font-display text-[18px] leading-tight font-bold [overflow-wrap:anywhere]">
+            {doc.name}
+          </span>
+          <span className="mt-1 line-clamp-2 block min-h-[3em] text-[12.5px] leading-normal text-fg-muted">{doc.description || <span className="text-fg-subtle">Sem descrição</span>}</span>
         </span>
       </span>
       <span className="mt-auto flex items-center justify-between gap-2 pt-4 text-[12px] text-fg-subtle">

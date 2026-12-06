@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Permission, PermissionAction } from "@/types";
 import { MODULES } from "@/lib/modules";
 import { ACTION_LABELS } from "@/lib/labels";
@@ -26,6 +27,8 @@ interface Props {
  */
 export function PermissionMatrix({ value, onChange, readOnly, lockReason }: Props) {
   const set = new Set(value);
+  // Coluna sob o mouse: destacada junto com a linha, para seguir a grade sem se perder.
+  const [hoverCol, setHoverCol] = useState<PermissionAction | null>(null);
   /** Motivo do bloqueio de uma caixa, incluindo os efeitos em cascata do "Visualizar". */
   const lockOf = (p: Permission): string | undefined => {
     if (readOnly || !lockReason) return undefined;
@@ -74,16 +77,23 @@ export function PermissionMatrix({ value, onChange, readOnly, lockReason }: Prop
   return (
     <>
       {/* Computador */}
-      <div className="hidden overflow-x-auto rounded-lg border border-line md:block">
+      <div className="hidden max-h-[70vh] overflow-auto rounded-lg border border-line md:block" onMouseLeave={() => setHoverCol(null)}>
         <table className="w-full text-[13px]">
           <caption className="sr-only">Permissões por módulo e atividade</caption>
           <thead>
-            <tr className="border-b border-line bg-sunken">
-              <th scope="col" className="px-4 py-2.5 text-left text-[12px] font-semibold tracking-wide text-fg-subtle uppercase">
+            <tr className="border-b border-line">
+              <th scope="col" className="sticky top-0 z-[2] bg-sunken px-4 py-2.5 text-left text-[12px] font-semibold tracking-wide text-fg-subtle uppercase shadow-[inset_0_-1px_0_var(--line)]">
                 Módulo
               </th>
               {ACTIONS.map((a) => (
-                <th key={a} scope="col" className="px-2 py-2.5 text-center text-[12px] font-semibold tracking-wide text-fg-subtle uppercase">
+                <th
+                  key={a}
+                  scope="col"
+                  className={cn(
+                    "sticky top-0 z-[2] bg-sunken px-2 py-2.5 text-center text-[12px] font-semibold tracking-wide uppercase shadow-[inset_0_-1px_0_var(--line)] transition-colors",
+                    hoverCol === a ? "text-gold-fg" : "text-fg-subtle",
+                  )}
+                >
                   {ACTION_LABELS[a]}
                 </th>
               ))}
@@ -95,13 +105,18 @@ export function PermissionMatrix({ value, onChange, readOnly, lockReason }: Prop
               const all = available.every((a) => set.has(`${m.key}.${a}` as Permission));
               const moduleLocked = available.some((a) => lockOf(`${m.key}.${a}` as Permission));
               return (
-                <tr key={m.key} className="border-b border-line last:border-0">
+                <tr key={m.key} className="border-b border-line transition-colors last:border-0 hover:bg-surface-2/70">
                   <th scope="row" className="px-4 py-2.5 text-left font-medium">
                     <div className="flex items-center justify-between gap-3">
                       <span>{m.label}</span>
                       {!readOnly && !moduleLocked && (
-                        <button type="button" onClick={() => toggleModule(m.key, !all)} className="text-[12px] font-medium text-gold-fg hover:underline">
-                          {all ? "Nenhuma" : "Todas"}
+                        <button
+                          type="button"
+                          onClick={() => toggleModule(m.key, !all)}
+                          title={all ? `Desmarca todas as atividades de ${m.label}` : `Marca todas as atividades de ${m.label}`}
+                          className="min-h-7 shrink-0 rounded-md px-1.5 text-[12px] font-medium text-gold-fg hover:bg-gold/10"
+                        >
+                          {all ? "Desmarcar todas" : "Marcar todas"}
                         </button>
                       )}
                     </div>
@@ -111,13 +126,13 @@ export function PermissionMatrix({ value, onChange, readOnly, lockReason }: Prop
                     const exists = available.includes(a);
                     const lock = exists ? lockOf(p) : undefined;
                     return (
-                      <td key={a} className="px-2 py-2.5 text-center">
+                      <td key={a} onMouseEnter={() => setHoverCol(a)} className={cn("px-2 py-2.5 text-center transition-colors", hoverCol === a && "bg-gold/[0.05]")}>
                         {exists ? (
                           // A dica fica no invólucro: caixas desabilitadas não recebem o cursor em todos os navegadores.
                           <span title={lock ?? m.actions[a]} className={cn("inline-flex", lock && "cursor-not-allowed")}>
                             <input
                               type="checkbox"
-                              className={cn("size-4 accent-[var(--gold)]", readOnly && "pointer-events-none", lock && "pointer-events-none opacity-45")}
+                              className={cn("size-[18px] cursor-pointer accent-[var(--gold)]", readOnly && "pointer-events-none", lock && "pointer-events-none opacity-45")}
                               checked={set.has(p)}
                               readOnly={readOnly}
                               disabled={!!lock}
@@ -152,7 +167,7 @@ export function PermissionMatrix({ value, onChange, readOnly, lockReason }: Prop
                 return (
                   <li key={a}>
                     <label className={cn("flex items-start gap-2.5 text-[13px]", lock && "cursor-not-allowed")} title={lock}>
-                      <input type="checkbox" className={cn("mt-0.5 size-4 accent-[var(--gold)]", lock && "opacity-45")} checked={set.has(p)} disabled={readOnly || !!lock} onChange={(e) => toggle(p, e.target.checked)} />
+                      <input type="checkbox" className={cn("mt-0.5 size-[18px] accent-[var(--gold)]", lock && "opacity-45")} checked={set.has(p)} disabled={readOnly || !!lock} onChange={(e) => toggle(p, e.target.checked)} />
                       <span>
                         <b className="font-medium">{ACTION_LABELS[a]}</b> <span className="text-fg-muted">— {m.actions[a]}</span>
                         {lock && <span className="block text-[12px] text-fg-subtle">{lock}</span>}

@@ -130,8 +130,10 @@ export default function DocumentsPage() {
       header: "Envio",
       hideBelow: "xl",
       cell: (d) => (
-        <div className="text-[12.5px]">
-          <p>{dir.memberName(d.versions.at(-1)?.uploadedBy)}</p>
+        <div className="max-w-[170px] text-[12.5px] whitespace-nowrap">
+          <p className="truncate" title={dir.memberName(d.versions.at(-1)?.uploadedBy)}>
+            {dir.memberName(d.versions.at(-1)?.uploadedBy)}
+          </p>
           <p className="text-fg-subtle">{formatDate(d.updatedAt)}</p>
         </div>
       ),

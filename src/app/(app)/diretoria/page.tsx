@@ -152,8 +152,9 @@ function MembersTab({ onOpenMember }: { onOpenMember: (id: string) => void }) {
 
   return (
     <section className="rounded-xl border border-line bg-surface">
-      <Toolbar>
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Uma linha: filtros à esquerda; visualização e botão principal à direita. */}
+      <Toolbar className="lg:flex-wrap xl:flex-nowrap">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <FilterChips
             ariaLabel="Situação"
             value={status}
@@ -164,6 +165,10 @@ function MembersTab({ onOpenMember }: { onOpenMember: (id: string) => void }) {
               { value: "all", label: "Todos", count: dir.members.length },
             ]}
           />
+          <FilterSelect label="Departamento" value={dep} onChange={setDep} options={[{ value: "", label: "Todos os departamentos" }, ...dir.departments.map((d) => ({ value: d.id, label: d.name }))]} />
+          <SearchInput value={query} onChange={setQuery} placeholder="Buscar nome ou cargo" className="w-full sm:w-52" />
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:ml-auto">
           <Segmented
             ariaLabel="Visualização"
             value={view}
@@ -173,10 +178,6 @@ function MembersTab({ onOpenMember }: { onOpenMember: (id: string) => void }) {
               { value: "list", label: "Lista", icon: <List /> },
             ]}
           />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <FilterSelect label="Departamento" value={dep} onChange={setDep} options={[{ value: "", label: "Todos os departamentos" }, ...dir.departments.map((d) => ({ value: d.id, label: d.name }))]} />
-          <SearchInput value={query} onChange={setQuery} placeholder="Buscar nome ou cargo" className="w-full sm:w-56" />
           {access.can("organization.create") &&
             (isFirebaseMode ? (
               <Button variant="primary" onClick={() => setInviting(true)}>
