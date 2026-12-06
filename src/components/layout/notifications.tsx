@@ -27,6 +27,22 @@ export const NOTIFICATION_ICONS: Record<AppNotification["kind"], React.ReactNode
   report_shared: <FileText />,
 };
 
+/** Separa as notificações em Hoje / Esta semana / Anteriores (na ordem recebida). */
+export function groupNotifications<T extends { createdAt: string }>(items: T[], now = new Date()) {
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const weekAgo = startOfDay - 6 * 24 * 60 * 60 * 1000;
+  const groups: { title: string; items: T[] }[] = [
+    { title: "Hoje", items: [] },
+    { title: "Esta semana", items: [] },
+    { title: "Anteriores", items: [] },
+  ];
+  for (const n of items) {
+    const t = new Date(n.createdAt).getTime();
+    groups[t >= startOfDay ? 0 : t >= weekAgo ? 1 : 2].items.push(n);
+  }
+  return groups.filter((g) => g.items.length > 0);
+}
+
 /** Notificações internas — nenhum e-mail ou mensagem externa é enviado. */
 export function NotificationsButton() {
   const router = useRouter();
@@ -77,36 +93,41 @@ export function NotificationsButton() {
           {isLoading && <InlineLoader />}
           {!isLoading && isError && <ErrorState className="py-8" message={errorMessage(error)} onRetry={() => refetch()} />}
           {!isLoading && !isError && (data?.length ?? 0) === 0 && <EmptyState compact title="Nada por aqui" description="Quando algo for compartilhado com você, aparecerá nesta lista." />}
-          <ul className="divide-y divide-line">
-            {data?.map((n) => {
-              const isUnread = !n.readBy.includes(userId);
-              return (
-                <li key={n.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isUnread) markRead.runSafe(n.id);
-                      setOpen(false);
-                      router.push(n.href);
-                    }}
-                    className={cn("flex w-full gap-3 px-4 py-3 text-left hover:bg-surface-2", isUnread && "bg-gold/[0.04]")}
-                  >
-                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface-2 text-fg-muted [&_svg]:size-4">
-                      {NOTIFICATION_ICONS[n.kind]}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-start gap-2">
-                        <span className={cn("text-[13px] leading-snug", isUnread ? "font-semibold text-fg" : "text-fg-muted")}>{n.title}</span>
-                        {isUnread && <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-gold" aria-label="Não lida" />}
-                      </span>
-                      <span className="mt-0.5 block text-[12px] leading-snug text-fg-muted">{n.body}</span>
-                      <span className="mt-1 block text-[12px] text-fg-subtle">{formatRelative(n.createdAt)}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          {groupNotifications(data ?? []).map((g) => (
+            <section key={g.title} aria-label={g.title}>
+              <h3 className="eyebrow sticky top-0 z-[1] border-b border-line bg-surface/95 px-4 pt-3 pb-1.5 backdrop-blur">{g.title}</h3>
+              <ul className="divide-y divide-line">
+                {g.items.map((n) => {
+                  const isUnread = !n.readBy.includes(userId);
+                  return (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isUnread) markRead.runSafe(n.id);
+                          setOpen(false);
+                          router.push(n.href);
+                        }}
+                        className={cn("flex w-full gap-3 px-4 py-3 text-left hover:bg-surface-2", isUnread && "bg-gold/[0.04]")}
+                      >
+                        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface-2 text-fg-muted [&_svg]:size-4">
+                          {NOTIFICATION_ICONS[n.kind]}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-start gap-2">
+                            <span className={cn("text-[13px] leading-snug", isUnread ? "font-semibold text-fg" : "text-fg-muted")}>{n.title}</span>
+                            {isUnread && <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-gold" aria-label="Não lida" />}
+                          </span>
+                          <span className="mt-0.5 block text-[12px] leading-snug text-fg-muted">{n.body}</span>
+                          <span className="mt-1 block text-[12px] text-fg-subtle">{formatRelative(n.createdAt)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
         </div>
       </PopoverContent>
     </Popover>
