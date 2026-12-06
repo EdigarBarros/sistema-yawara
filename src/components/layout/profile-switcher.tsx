@@ -24,7 +24,7 @@ export function ProfileSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-dashed border-gold/50 px-2.5 text-[12.5px] font-semibold text-gold-fg hover:bg-gold/[0.06] data-[state=open]:bg-gold/[0.08]"
+        className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-dashed border-gold/50 px-2.5 sm:h-9 sm:rounded-lg text-[12.5px] font-semibold text-gold-fg hover:bg-gold/[0.06] data-[state=open]:bg-gold/[0.08]"
         aria-label={`Perfil de demonstração: ${label}. Trocar perfil`}
       >
         <FlaskConical className="size-4" aria-hidden />

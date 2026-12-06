@@ -48,6 +48,15 @@ export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>
   return <div aria-hidden className={cn("rounded-md bg-[linear-gradient(110deg,var(--surface-3)_30%,var(--surface-2)_50%,var(--surface-3)_70%)] bg-[length:200%_100%] [animation:shimmer_1.6s_linear_infinite]", className)} {...props} />;
 }
 
+/** Linha cinza no lugar de um texto que ainda está carregando (em vez de "Carregando…"). */
+export function TextSkeleton({ className }: { className?: string }) {
+  return (
+    <span role="status" aria-label="Carregando" className={cn("inline-block h-[0.85em] w-24 max-w-full rounded align-[-0.05em]", className)}>
+      <Skeleton className="size-full rounded" />
+    </span>
+  );
+}
+
 /* -------------------------------- Avatar ------------------------------- */
 
 const AVATAR_COLORS = [

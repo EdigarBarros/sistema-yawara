@@ -189,12 +189,16 @@ export function CommandPalette() {
               aria-label="Buscar na Central"
               className="h-14 flex-1 bg-transparent text-[15px] focus:outline-none"
             />
-            <Kbd>Esc</Kbd>
+            {/* Toque: botão "Fechar" no lugar da dica de teclado. */}
+            <span className="hidden md:inline">
+              <Kbd>Esc</Kbd>
+            </span>
+            <RD.Close className="-mr-2 h-11 shrink-0 rounded-lg px-2.5 text-[14px] font-semibold text-gold-fg md:hidden">Fechar</RD.Close>
           </div>
           <div ref={listRef} className="max-h-[60vh] overflow-y-auto p-2" role="listbox">
             {empty && (
               <p className="flex items-center gap-2 px-3 pt-2 pb-1 text-[12px] text-fg-subtle">
-                <History className="size-3.5" aria-hidden /> Digite pelo menos 2 letras para buscar. A busca considera apenas o que o seu perfil pode ver.
+                <History className="size-3.5 shrink-0" aria-hidden /> Digite pelo menos 2 letras para buscar. A busca considera apenas o que o seu perfil pode ver.
               </p>
             )}
             {query.trim().length >= 2 && !busy && isError && (
@@ -239,14 +243,14 @@ export function CommandPalette() {
                         <span className="block truncate text-[13.5px] font-medium">{r.title}</span>
                         {r.subtitle && <span className="block truncate text-[12px] text-fg-subtle">{r.subtitle}</span>}
                       </span>
-                      {isActive && <CornerDownLeft className="size-4 text-fg-subtle" aria-hidden />}
+                      {isActive && <CornerDownLeft className="hidden size-4 text-fg-subtle md:block" aria-hidden />}
                     </button>
                   );
                 })}
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-4 border-t border-line px-4 py-2.5 text-[12px] text-fg-subtle">
+          <div className="hidden items-center gap-4 border-t border-line px-4 py-2.5 text-[12px] text-fg-subtle md:flex">
             <span className="flex items-center gap-1.5">
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd> navegar

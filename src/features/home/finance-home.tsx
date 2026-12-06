@@ -18,6 +18,7 @@ import { ShowcaseCard } from "@/components/shared/showcase";
 import { coinTowers, formatDelta, formatMoneyDiff, monthLabel, monthNumbers, type MonthNumbers } from "@/features/finance/month-numbers";
 import { CampaignCollectionPanel, RecentEntriesPanel } from "./widgets";
 import { Tile } from "./presidency-mobile";
+import { TextSkeleton } from "@/components/ui/misc";
 
 const CoinTowers3D = dynamic(() => import("@/features/finance/coin-towers-3d"), {
   ssr: false,
@@ -52,7 +53,7 @@ function useFinanceHome() {
 function useFinanceTiles(raffles: number | null, hasCampaigns: boolean) {
   const access = useAccess();
   const can = (p: Parameters<typeof access.can>[0]) => access.can(p);
-  const tiles: { href: string; icon: LucideIcon; color: string; title: string; info: string; show: boolean }[] = [
+  const tiles: { href: string; icon: LucideIcon; color: string; title: string; info: React.ReactNode; show: boolean }[] = [
     { href: "/financeiro/lancamentos?novo=income", icon: PlusCircle, color: "#3fcf8e", title: "Nova receita", info: "Registrar dinheiro que entrou", show: can("finance.register") },
     { href: "/financeiro/lancamentos?novo=expense", icon: MinusCircle, color: "#e88ab5", title: "Nova despesa", info: "Registrar um pagamento", show: can("finance.register") },
     { href: "/financeiro/lancamentos?importar=1", icon: FileSpreadsheet, color: BLUE, title: "Importar extrato", info: "Trazer o CSV do banco", show: can("finance.register") },
@@ -62,7 +63,7 @@ function useFinanceTiles(raffles: number | null, hasCampaigns: boolean) {
       icon: Ticket,
       color: GOLD,
       title: "Rifas a receber",
-      info: raffles === null ? "Carregando…" : raffles > 0 ? `${formatMoneyCompact(raffles)} vendidos sem pagamento` : "Nada pendente nas rifas",
+      info: raffles === null ? <TextSkeleton /> : raffles > 0 ? `${formatMoneyCompact(raffles)} vendidos sem pagamento` : "Nada pendente nas rifas",
       show: hasCampaigns,
     },
   ];

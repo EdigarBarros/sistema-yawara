@@ -208,6 +208,7 @@ export default function HomePage() {
     );
   }
   const preset = access.role.homePreset;
+  const rafflesLast = preset === "marketing" || preset === "extension";
   // Celular da presidência: tela própria, simples e direta (o computador mantém o painel completo).
   if (preset === "presidency") return isDesktop ? <PresidencyDesktopHome actions={<QuickActions preset={preset} />} /> : <PresidencyMobileHome />;
   // Financeiro: tela própria (torres de moedas em 3D no computador; versão simples no celular).
@@ -226,12 +227,14 @@ export default function HomePage() {
         description={`${access.role.name}. Veja o que precisa da sua atenção hoje.`}
         actions={<QuickActions preset={preset} />}
       />
+      {/* Marketing e Extensão: a ação do cargo vem antes; o cartão "Vender rifa" desce para o fim. */}
       <div className="mb-6 flex flex-col gap-6 lg:hidden">
-        <HeroCards />
+        {!rafflesLast && <HeroCards />}
         <WeekStrip className="anim-rise" />
       </div>
       <Calendar3D className="mb-6 hidden lg:block" />
       <HomeContent preset={preset} />
+      {rafflesLast && <HeroCards className="mt-6 lg:hidden" />}
     </>
   );
 }

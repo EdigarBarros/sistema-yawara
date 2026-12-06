@@ -8,6 +8,7 @@ import { matchesQuery, newId } from "@/lib/utils";
 import { commit, getDB, resetDB } from "./db";
 import { accessContext, clone, findOrThrow, latency, requirePermission, ServiceError } from "./context";
 import { canSeeCampaign, canSeeContent, canSeeDocument, canSeeEvent, canSeeMeeting, canSeeProject, canSeeTeam } from "@/lib/policies";
+import { isViewOnly } from "../view-as-guard";
 
 function validName(name: string) {
   if (!name || name.trim().length < 2) throw new ServiceError("invalid", "Informe um nome com pelo menos 2 caracteres.");
@@ -134,6 +135,8 @@ export const localNotifications: NotificationService = {
 
   async markRead(id) {
     await latency(40, 100);
+    // Só olhando como outra pessoa: os avisos dela continuam como estavam.
+    if (isViewOnly()) return;
     commit((db) => {
       const ctx = accessContext(db);
       const n = findOrThrow(db.notifications, id, "Notificação");
@@ -143,6 +146,7 @@ export const localNotifications: NotificationService = {
 
   async markAllRead() {
     await latency(80, 160);
+    if (isViewOnly()) return;
     commit((db) => {
       const ctx = accessContext(db);
       for (const n of db.notifications) {

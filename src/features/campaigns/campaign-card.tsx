@@ -61,7 +61,7 @@ export function CampaignCard({
         {s ? (
           <ProgressRing value={s.sold} max={s.total} label={`${s.sold} de ${s.total} números vendidos`} color={CAMPAIGN_COLOR}>
             <span className="tnum block font-display text-[19px] font-extrabold">{pct}%</span>
-            <span className="mt-0.5 block text-[10px] text-fg-subtle">vendido</span>
+            <span className="mt-0.5 block text-[12px] text-fg-subtle">vendido</span>
           </ProgressRing>
         ) : salesState === "loading" ? (
           <Skeleton className="size-[76px] rounded-full" />

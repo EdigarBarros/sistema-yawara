@@ -10,6 +10,7 @@ import { ErrorState } from "@/components/shared/states";
 import { Skeleton } from "@/components/ui/misc";
 import { AGENDA_KINDS, groupByDay, monthGrid, type AgendaItem, type AgendaKind } from "./agenda";
 import { useAgenda } from "./use-agenda";
+import { ScrollX } from "@/components/ui/scroll-x";
 
 const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
 const KINDS = Object.keys(AGENDA_KINDS) as AgendaKind[];
@@ -129,7 +130,7 @@ export function Calendar3D({ className }: { className?: string }) {
         </div>
       </div>
 
-      <div role="group" aria-label="Mostrar na agenda" className="flex gap-2 overflow-x-auto px-4 pt-3 sm:px-5">
+      <ScrollX role="group" aria-label="Mostrar na agenda" className="flex gap-2 px-4 pt-3 sm:px-5">
         {KINDS.map((k) => {
           const on = !hidden.includes(k);
           return (
@@ -145,7 +146,7 @@ export function Calendar3D({ className }: { className?: string }) {
             </button>
           );
         })}
-      </div>
+      </ScrollX>
 
       {error ? (
         <ErrorState className="py-10" message={errorMessage(error, "Não foi possível carregar a agenda.")} onRetry={retry} />
@@ -206,7 +207,7 @@ export function Calendar3D({ className }: { className?: string }) {
                               <span className="truncate">{it.title}</span>
                             </span>
                           ))}
-                          {list.length > 2 && <span className="text-[10px] text-fg-subtle">+{list.length - 2}</span>}
+                          {list.length > 2 && <span className="text-[12px] text-fg-subtle">+{list.length - 2}</span>}
                         </span>
                       </button>
                     );

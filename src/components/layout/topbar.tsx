@@ -64,8 +64,8 @@ function AccountMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex shrink-0 items-center gap-2.5 rounded-full border border-line-strong py-1 pr-1 pl-1 hover:bg-surface-2 sm:pr-3" aria-label="Menu da conta">
-        <MemberAvatar name={access.user.name} id={access.user.id} size={28} />
+      <DropdownMenuTrigger className="flex size-11 shrink-0 items-center justify-center gap-2.5 rounded-full border border-line-strong hover:bg-surface-2 sm:size-auto sm:justify-start sm:py-1 sm:pr-3 sm:pl-1" aria-label="Menu da conta">
+        <MemberAvatar name={access.user.name} id={access.user.id} size={32} />
         <span className="hidden text-left leading-tight xl:block">
           <span className="block max-w-[150px] truncate text-[13px] font-semibold">{access.user.name}</span>
           <span className="block max-w-[150px] truncate text-[12px] text-fg-subtle">{access.role?.name}</span>
@@ -136,8 +136,8 @@ export function Topbar() {
   const setSearchOpen = useUI((s) => s.setSearchOpen);
 
   return (
-    <header className="sticky top-0 z-30 flex h-[60px] items-center gap-2 border-b border-line bg-bg/80 px-3 backdrop-blur-md sm:gap-3 sm:px-5">
-      <Link href="/inicio" aria-label="Central Yawara — início" className="shrink-0 lg:hidden">
+    <header className="flex h-[60px] items-center gap-2 border-b border-line bg-bg/80 px-3 backdrop-blur-md sm:gap-3 sm:px-5">
+      <Link href="/inicio" aria-label="Central Yawara — início" className="-ml-1 grid size-11 shrink-0 place-items-center rounded-xl lg:hidden">
         <BrandEmblem size={34} priority />
       </Link>
       <div className="min-w-0 flex-1">
@@ -146,10 +146,10 @@ export function Topbar() {
       <button
         type="button"
         onClick={() => setSearchOpen(true)}
-        className="flex h-9 shrink-0 items-center gap-2.5 rounded-lg border border-line-strong bg-sunken px-2.5 text-[13px] text-fg-subtle hover:border-gold/40 sm:w-[260px] xl:w-[320px]"
+        className="flex size-11 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-line-strong bg-sunken text-[13px] text-fg-subtle hover:border-gold/40 sm:h-9 sm:w-[260px] sm:justify-start sm:rounded-lg sm:px-2.5 xl:w-[320px]"
         aria-label="Abrir busca global (Ctrl K)"
       >
-        <Search className="size-4 shrink-0" />
+        <Search className="size-[18px] shrink-0 sm:size-4" />
         <span className="hidden flex-1 truncate text-left sm:inline">Buscar na Central…</span>
         <span className="hidden sm:inline">
           <Kbd>Ctrl K</Kbd>

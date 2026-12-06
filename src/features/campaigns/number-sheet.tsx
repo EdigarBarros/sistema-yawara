@@ -191,11 +191,11 @@ export function NumberSheet({ campaign, slot, onOpenChange, onSell }: NumberShee
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-line bg-sunken px-3 py-2.5">
-                <p className="eyebrow !text-[10px]">Venda</p>
+                <p className="eyebrow">Venda</p>
                 <p className="mt-1.5 text-[13.5px] font-semibold">{saleState}</p>
               </div>
               <div className="rounded-lg border border-line bg-sunken px-3 py-2.5">
-                <p className="eyebrow !text-[10px]">Pagamento</p>
+                <p className="eyebrow">Pagamento</p>
                 <p className={cn("mt-1.5 text-[13.5px] font-semibold", slot.status === "paid" && "text-ok", slot.status === "pending" && "text-warn")}>{payState}</p>
               </div>
             </div>
