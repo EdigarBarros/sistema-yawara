@@ -30,6 +30,9 @@
  *    não foi validada); quem valida mantém o documento vigente.
  *  - Arquivar/restaurar: `canArchiveDocument` (criador ou documents.archive).
  *    Arquivar não apaga nada (nem arquivos).
+ *  - Excluir de vez (remove): só o Suporte do sistema. Apaga o documento, a
+ *    entrada de busca e, depois da confirmação, os arquivos de todas as
+ *    versões (Storage ou pedaços no banco). Não tem volta.
  *  - Pastas (`documentFolders/{id}`): só organizam a categoria. Criar:
  *    documents.create. Renomear/apagar: `canManageDocumentFolder` (quem criou
  *    ou documents.admin). Apagar só pasta vazia (sem subpastas e sem nenhum
@@ -65,16 +68,16 @@ import type {
   InstitutionalDocument,
   Meeting,
 } from "@/types";
-import { db } from "../core/admin";
-import { requireModuleEnabled, requirePermission, type Actor } from "../core/actor";
+import { bucket, db } from "../core/admin";
+import { requireModuleEnabled, requirePermission, requireSupport, type Actor } from "../core/actor";
 import { auditInTx } from "../core/audit";
 import { alreadyCompleted, mutation, type RunContext } from "../core/dispatch";
 import { fail } from "../core/errors";
-import { fileLinkSchema, markAttached, ONE_FILE_SOURCE, resolveFile } from "../core/files";
+import { deleteChunks, fileLinkSchema, markAttached, ONE_FILE_SOURCE, resolveFile } from "../core/files";
 import { appendHistory, historyEntry } from "../core/history";
 import { notify } from "../core/notify";
 import { requireDoc, toDTO } from "../core/records";
-import { indexRecord, searchEntryFor } from "../core/search-index";
+import { indexRecord, searchEntryFor, unindexRecord } from "../core/search-index";
 
 /* ------------------------------- limites -------------------------------- */
 
@@ -367,7 +370,7 @@ function writeDocument(tx: Transaction, ref: DocumentReference, doc: Institution
 function audit(tx: Transaction, actor: Actor, ctx: RunContext, action: string, docIdValue: string, summary: string, details?: Record<string, string | number | boolean | null>) {
   auditInTx(
     tx,
-    { uid: actor.uid, name: actor.name },
+    actor,
     { action: `documents.${action}`, module: "documents", resourceType: "document", resourceId: docIdValue, summary, details },
     ctx.requestId,
     ctx.now,
@@ -432,15 +435,15 @@ export const documentsActions = {
     async prepare(actor, { uploadId, link }, ctx): Promise<CreatePrepared> {
       // Conferência antecipada (repetida dentro da transação) para não mover arquivos à toa.
       requirePermission(actor, "documents.create", "Seu perfil não pode adicionar documentos.");
-      const id = newDocumentId(actor.uid, ctx.requestId);
-      if ((!uploadId && !link) || (await alreadyCompleted(actor.uid, ctx.requestId))) return { docId: id, file: null };
+      const id = newDocumentId(actor.authUid, ctx.requestId);
+      if ((!uploadId && !link) || (await alreadyCompleted(actor.authUid, ctx.requestId))) return { docId: id, file: null };
       const file = await resolveFile(actor, { uploadId, link }, "document", `documents/${id}/v1`, ctx);
       return { docId: id, file };
     },
     async run(tx, actor, { input, uploadId, link }, ctx, prepared): Promise<DocumentRefResult> {
       actor = actor!;
       requirePermission(actor, "documents.create", "Seu perfil não pode adicionar documentos.");
-      const id = newDocumentId(actor.uid, ctx.requestId);
+      const id = newDocumentId(actor.authUid, ctx.requestId);
       if (prepared.docId !== id) fail("conflict", "Requisição inconsistente. Atualize a página e tente novamente.");
       if ((uploadId || link) && !prepared.file) fail("conflict", "O arquivo enviado não pôde ser anexado. Envie o arquivo novamente.");
       const access = sanitizeAudience(input.access);
@@ -620,7 +623,7 @@ export const documentsActions = {
     module: "documents",
     schema: addVersionSchema,
     async prepare(actor, { id, uploadId, link }, ctx): Promise<VersionPrepared> {
-      if (await alreadyCompleted(actor.uid, ctx.requestId)) return { version: 0, file: null };
+      if (await alreadyCompleted(actor.authUid, ctx.requestId)) return { version: 0, file: null };
       // Conferência antecipada (repetida dentro da transação) e pasta da próxima versão.
       const snap = await db.doc(`documents/${id}`).get();
       if (!snap.exists) fail("not_found", "Documento não encontrado. Pode ter sido removido ou não estar disponível para o seu perfil.");
@@ -742,6 +745,29 @@ export const documentsActions = {
     },
     async present(result, actor) {
       return presentDocument(result, actor);
+    },
+  }),
+
+  remove: mutation({
+    module: "documents",
+    schema: idSchema,
+    async run(tx, actor, { id }, ctx) {
+      actor = actor!;
+      requireSupport(actor, "Somente o Suporte do sistema pode excluir documentos de vez. Use Arquivar.");
+      const { ref, doc: current } = await loadDocument(tx, id);
+      tx.delete(ref);
+      unindexRecord(tx, "document", id);
+      audit(tx, actor, ctx, "remove", id, `Documento excluído pelo suporte: ${current.name}`, { versions: current.versions.length });
+
+      const files = current.versions.map((v) => v.file).filter((f): f is FileRef => !!f?.path);
+      ctx.after(async () => {
+        for (const file of files) {
+          // Arquivo no banco: o uploadId é o início do nome no caminho (`<uploadId>-<nome>`).
+          if (file.chunks) await deleteChunks(file.path!.split("/").pop()!.split("-")[0], file.chunks);
+        }
+        if (files.some((f) => !f.chunks)) await bucket().deleteFiles({ prefix: `documents/${id}/` });
+      });
+      return { id };
     },
   }),
 

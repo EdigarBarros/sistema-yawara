@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, ClipboardPlus, FilePlus2, GraduationCap, KeyRound, Megaphone, MinusCircle, PlusCircle, Ticket, UserX } from "lucide-react";
+import { CalendarPlus, ClipboardPlus, FilePlus2, GraduationCap, KeyRound, Megaphone, MinusCircle, PlusCircle, Ticket, Trophy, UserX } from "lucide-react";
 import type { HomePreset } from "@/types";
 import { useAccess } from "@/hooks/use-access";
 import { firstName, formatLongDate, greeting } from "@/lib/format";
@@ -22,6 +22,8 @@ import {
   QuickAction,
   RecentDocumentsPanel,
   RecentEntriesPanel,
+  SportsPanel,
+  SportsStats,
   StatsRow,
   TasksPanel,
   TaskStats,
@@ -33,6 +35,10 @@ import { Calendar3D } from "@/features/agenda/calendar-3d";
 import { WeekStrip } from "@/features/agenda/week-strip";
 import { PresidencyMobileHome } from "@/features/home/presidency-mobile";
 import { PresidencyDesktopHome } from "@/features/home/presidency-desktop";
+import { FinanceDesktopHome, FinanceMobileHome } from "@/features/home/finance-home";
+import { SportsDesktopHome, SportsMobileHome } from "@/features/home/sports-home";
+import { EventsDesktopHome, EventsMobileHome } from "@/features/home/events-home";
+import { SecretaryDesktopHome, SecretaryMobileHome } from "@/features/home/secretary-home";
 import { useIsDesktop } from "@/hooks/use-media";
 
 function Grid({ children }: { children: React.ReactNode }) {
@@ -113,10 +119,23 @@ function HomeContent({ preset }: { preset: HomePreset }) {
           </Grid>
         </div>
       );
+    case "sports":
+      return (
+        <div className="space-y-4">
+          <StatsRow>{has("sports") && <SportsStats />}</StatsRow>
+          <Grid>
+            {has("sports") && <SportsPanel />}
+            {has("campaigns") && <ActiveCampaignsPanel />}
+            {has("events") && <UpcomingEventsPanel limit={4} />}
+            <NoticesPanel />
+          </Grid>
+        </div>
+      );
     case "advisor":
     default:
       return (
         <Grid>
+          {has("sports") && <SportsPanel />}
           {has("events") && <TasksPanel mine />}
           {has("campaigns") && <ActiveCampaignsPanel sellOnly title="Campanhas para vender" />}
           {has("events") && <UpcomingEventsPanel limit={4} />}
@@ -156,6 +175,10 @@ function QuickActions({ preset }: { preset: HomePreset }) {
       { href: "/extensao?novo=1", icon: <GraduationCap />, label: "Novo projeto", show: can("extension.create") },
       { href: "/documentos?novo=1", icon: <FilePlus2 />, label: "Adicionar documento", show: can("documents.create") },
     ],
+    sports: [
+      { href: "/esportes?novo=1", icon: <Trophy />, label: "Nova modalidade", show: can("sports.create") },
+      { href: "/esportes", icon: <CalendarPlus />, label: "Ver jogos e treinos", show: can("sports.view") },
+    ],
     advisor: [
       { href: "/campanhas", icon: <Ticket />, label: "Registrar venda", show: can("campaigns.register") },
       { href: "/eventos", icon: <CalendarPlus />, label: "Ver eventos", show: can("events.view") },
@@ -187,6 +210,14 @@ export default function HomePage() {
   const preset = access.role.homePreset;
   // Celular da presidência: tela própria, simples e direta (o computador mantém o painel completo).
   if (preset === "presidency") return isDesktop ? <PresidencyDesktopHome actions={<QuickActions preset={preset} />} /> : <PresidencyMobileHome />;
+  // Financeiro: tela própria (torres de moedas em 3D no computador; versão simples no celular).
+  if (preset === "finance") return isDesktop ? <FinanceDesktopHome /> : <FinanceMobileHome />;
+  // Esportes: tela própria (placar do próximo jogo e quadra 3D no computador; versão simples no celular).
+  if (preset === "sports") return isDesktop ? <SportsDesktopHome /> : <SportsMobileHome />;
+  // Eventos: tela própria (ingresso 3D do próximo evento e quadro de tarefas; versão simples no celular).
+  if (preset === "events") return isDesktop ? <EventsDesktopHome /> : <EventsMobileHome />;
+  // Secretaria: tela própria (mesa 3D da próxima reunião e encaminhamentos; versão simples no celular).
+  if (preset === "secretary") return isDesktop ? <SecretaryDesktopHome /> : <SecretaryMobileHome />;
   return (
     <>
       <PageHeader

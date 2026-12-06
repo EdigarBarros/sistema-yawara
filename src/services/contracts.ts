@@ -9,6 +9,14 @@
  */
 import type {
   AppNotification,
+  TeamLineup,
+  Athlete,
+  Competition,
+  Match,
+  SportCategory,
+  SportTeam,
+  TeamStatus,
+  TrainingSlot,
   AtleticaEvent,
   Audience,
   Campaign,
@@ -144,6 +152,14 @@ export interface InvitationResult {
   link: string | null;
 }
 
+/** Correção de conta feita pelo Suporte do sistema. Só os campos enviados mudam; `photo: null` remove a foto. */
+export interface SupportAccountInput {
+  name?: string;
+  email?: string;
+  password?: string;
+  photo?: string | null;
+}
+
 export interface OrganizationService {
   snapshot(): Promise<OrganizationSnapshot>;
   createRole(input: RoleInput): Promise<Role>;
@@ -161,6 +177,14 @@ export interface OrganizationService {
   inviteMember(input: InviteInput): Promise<InvitationResult>;
   renewInvitation(id: ID): Promise<InvitationResult>;
   revokeInvitation(id: ID): Promise<Invitation>;
+  /** Suporte do sistema: troca nome, foto, e-mail de acesso e senha de qualquer integrante. */
+  supportUpdateAccount(id: ID, input: SupportAccountInput): Promise<Member>;
+  /** Suporte do sistema: link de um convite pendente. */
+  invitationLink(id: ID): Promise<string>;
+  /** Suporte do sistema: confere e registra a entrada na visão de um integrante ("ver como"). */
+  startViewAs(memberId: ID): Promise<{ uid: ID; name: string; roleId: ID }>;
+  /** Suporte do sistema: registra a saída da visão. */
+  stopViewAs(memberId: ID): Promise<void>;
 }
 
 /* ------------------------------ Campanhas ------------------------------- */
@@ -300,6 +324,8 @@ export interface DocumentService {
   addVersion(id: ID, file: File, note?: string): Promise<InstitutionalDocument>;
   archive(id: ID): Promise<InstitutionalDocument>;
   restore(id: ID): Promise<InstitutionalDocument>;
+  /** Suporte do sistema: exclui o documento e os arquivos de todas as versões. Não tem volta. */
+  remove(id: ID): Promise<void>;
   /** Pastas de todas as categorias (visíveis a qualquer integrante com acesso a Documentos). */
   listFolders(): Promise<DocumentFolder[]>;
   createFolder(input: { name: string; categoryId: ID; parentId?: ID | null }): Promise<DocumentFolder>;
@@ -337,6 +363,8 @@ export interface MeetingService {
   create(input: MeetingInput): Promise<Meeting>;
   update(id: ID, input: Partial<MeetingInput>): Promise<Meeting>;
   setStatus(id: ID, status: MeetingStatus): Promise<Meeting>;
+  /** Marca/desmarca um encaminhamento como feito (também em atas aprovadas). */
+  setActionDone(id: ID, actionId: ID, done: boolean): Promise<Meeting>;
 }
 
 /* ------------------------------ Financeiro ------------------------------ */
@@ -426,6 +454,38 @@ export interface ExtensionService {
   linkDocument(id: ID, documentId: ID): Promise<ExtensionProject>;
 }
 
+/* -------------------------------- Esportes ------------------------------- */
+
+export interface TeamInput {
+  name: string;
+  sport: string;
+  category: SportCategory;
+  description: string;
+  coach?: string;
+  responsibleId: ID;
+  access: Audience;
+}
+
+/** Item de uma lista da modalidade: com `id` atualiza; sem `id` inclui. */
+export type ItemInput<T extends { id: ID }> = Omit<T, "id"> & { id?: ID };
+
+export type TeamList = "trainings" | "athletes" | "matches" | "competitions";
+
+export interface SportsService {
+  list(): Promise<SportTeam[]>;
+  get(id: ID): Promise<SportTeam>;
+  create(input: TeamInput): Promise<SportTeam>;
+  update(id: ID, input: Partial<TeamInput>): Promise<SportTeam>;
+  setStatus(id: ID, status: TeamStatus): Promise<SportTeam>;
+  saveTraining(id: ID, item: ItemInput<TrainingSlot>): Promise<SportTeam>;
+  saveAthlete(id: ID, item: ItemInput<Athlete>): Promise<SportTeam>;
+  saveMatch(id: ID, item: ItemInput<Match>): Promise<SportTeam>;
+  saveCompetition(id: ID, item: ItemInput<Competition>): Promise<SportTeam>;
+  removeItem(id: ID, list: TeamList, itemId: ID): Promise<SportTeam>;
+  /** Escalação da aba Quadra (só esportes com quadra desenhada). */
+  saveLineup(id: ID, lineup: Pick<TeamLineup, "formation" | "slots">): Promise<SportTeam>;
+}
+
 /* ---------------------------- Configurações ----------------------------- */
 
 export interface SettingsService {
@@ -493,6 +553,8 @@ export interface AuditService {
    * falhas não impedem a exportação. Demonstração: não faz nada.
    */
   recordExport(input: ExportRecordInput): Promise<void>;
+  /** Suporte do sistema: apaga registros da auditoria (até 100 por vez). */
+  remove(ids: ID[]): Promise<void>;
 }
 
 export interface Services {
@@ -505,6 +567,7 @@ export interface Services {
   finance: FinanceService;
   marketing: MarketingService;
   extension: ExtensionService;
+  sports: SportsService;
   settings: SettingsService;
   notifications: NotificationService;
   search: SearchService;

@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { Archive, ArchiveRestore, CalendarDays, ClipboardList, Download, ExternalLink, FileText, FileUp, GraduationCap, Loader2, Pencil, Share2, Tag } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { Archive, ArchiveRestore, CalendarDays, ClipboardList, Download, ExternalLink, FileText, FileUp, GraduationCap, Loader2, Pencil, Share2, Tag, Trash2 } from "lucide-react";
 import type { FileRef } from "@/types";
 import { services } from "@/services";
 import { downloadName } from "@/services/firebase/files";
+import { cn } from "@/lib/utils";
 import { isSafeLink } from "@/lib/file-links";
 import { useAccess } from "@/hooks/use-access";
 import { useAction } from "@/hooks/use-action";
@@ -18,6 +19,7 @@ import { DOCUMENT_STATUS } from "@/lib/labels";
 import { fileExtension, formatBytes, formatDateTime, formatDateTimeShort } from "@/lib/format";
 import { notifyError } from "@/lib/notify";
 import { isDemoMode } from "@/lib/mode";
+import { isSupportRole } from "@/lib/support";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/misc";
 import { DetailList, MetaItem, PageHeader, Panel } from "@/components/shared/page";
@@ -144,6 +146,8 @@ export default function DocumentDetailPage() {
   const [dialog, setDialog] = useState<"edit" | "share" | "version" | null>(null);
   const archive = useAction(() => services.documents.archive(id), { success: "Documento arquivado", successDescription: "Continua disponível para consulta em “Arquivados”." });
   const restore = useAction(() => services.documents.restore(id), { success: "Documento restaurado" });
+  const router = useRouter();
+  const remove = useAction(() => services.documents.remove(id), { success: "Documento excluído", onSuccess: () => router.replace("/documentos") });
   // Firebase: só baixa automaticamente o que a página consegue mostrar; o restante é baixado no clique.
   const currentFile = doc?.versions.at(-1)?.file ?? null;
   const preview = useFileObjectUrl(isDemoMode || isPreviewable(currentFile) ? currentFile : null);
@@ -196,7 +200,9 @@ export default function DocumentDetailPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-4">
           <Panel title="Pré-visualização" description={current.file ? `${current.file.name} · ${current.file.url ? "link externo" : formatBytes(current.file.size)}` : undefined}>
-            <Preview file={current.file} sample={doc.sample} preview={preview} />
+            <div key={current.version} className="anim-sheet-out">
+              <Preview file={current.file} sample={doc.sample} preview={preview} />
+            </div>
           </Panel>
           {doc.description && (
             <Panel title="Descrição">
@@ -217,10 +223,22 @@ export default function DocumentDetailPage() {
             bodyClassName="py-1.5"
           >
             <ul className="divide-y divide-line">
-              {[...doc.versions].reverse().map((v) => {
+              {[...doc.versions].reverse().map((v, i) => {
+                const latest = v.version === doc.versions.length;
                 return (
-                  <li key={v.version} className="flex items-center gap-3 px-5 py-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-surface-2 font-mono text-[12px] font-semibold">v{v.version}</span>
+                  <li key={v.version} className="anim-row flex items-center gap-3 px-5 py-3" style={{ animationDelay: `${i * 60}ms` }}>
+                    {/* Folhas empilhadas: quanto mais antiga, mais "para trás" */}
+                    <span className="relative grid size-9 shrink-0 place-items-center">
+                      {!latest && <span aria-hidden className="absolute inset-0 translate-x-[3px] -translate-y-[3px] rounded-lg border border-line bg-surface-3" />}
+                      <span
+                        className={cn(
+                          "relative grid size-9 place-items-center rounded-lg border font-mono text-[12px] font-semibold",
+                          latest ? "border-gold/50 bg-gold/10 text-gold-fg" : "border-line bg-surface-2",
+                        )}
+                      >
+                        v{v.version}
+                      </span>
+                    </span>
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-2 truncate text-[13.5px] font-medium">
                         {v.file?.name ?? "Sem arquivo"}
@@ -318,6 +336,28 @@ export default function DocumentDetailPage() {
                   <Archive /> Arquivar documento
                 </Button>
               )}
+            </Panel>
+          )}
+          {isSupportRole(access.role?.id) && (
+            <Panel title="Excluir de vez (suporte)">
+              <p className="mb-3 text-[13px] text-fg-muted">Apaga o documento e os arquivos de todas as versões. Não tem volta.</p>
+              <Button
+                variant="danger"
+                loading={remove.pending}
+                onClick={async () => {
+                  if (
+                    await confirmAction({
+                      title: `Excluir “${doc.name}” de vez?`,
+                      description: "O documento, todas as versões e os arquivos são apagados. Não dá para desfazer.",
+                      confirmLabel: "Excluir de vez",
+                      tone: "danger",
+                    })
+                  )
+                    remove.runSafe();
+                }}
+              >
+                <Trash2 /> Excluir documento
+              </Button>
             </Panel>
           )}
           <Panel title="Histórico">
