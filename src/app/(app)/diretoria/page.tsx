@@ -209,19 +209,7 @@ function MembersTab({ onOpenMember }: { onOpenMember: (id: string) => void }) {
             {depSelect}
             {searchBox}
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2 lg:ml-auto">
-            {viewToggle}
-            {canAdd &&
-              (isFirebaseMode ? (
-                <Button variant="primary" onClick={() => setInviting(true)}>
-                  <MailPlus /> Convidar integrante
-                </Button>
-              ) : (
-                <Button variant="primary" onClick={() => setDialog({})}>
-                  <UserPlus /> Adicionar
-                </Button>
-              ))}
-          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 lg:ml-auto">{viewToggle}</div>
         </Toolbar>
       )}
       {view === "cards" ? (
@@ -312,11 +300,6 @@ function RolesTab() {
     <section className="rounded-xl border border-line bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
         <p className="text-[13px] text-fg-muted">Cargos cadastrados. Clique para editar dados e permissões.</p>
-        {access.can("organization.create") && (
-          <Button variant="primary" onClick={() => setDialog({})}>
-            <Plus /> Novo cargo
-          </Button>
-        )}
       </div>
       <DataTable
         caption="Cargos"
@@ -353,11 +336,6 @@ function DepartmentsTab() {
     <section className="rounded-xl border border-line bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
         <p className="text-[13px] text-fg-muted">Departamentos da Atlética.</p>
-        {access.can("organization.create") && (
-          <Button variant="primary" onClick={() => setDialog({})}>
-            <Plus /> Novo departamento
-          </Button>
-        )}
       </div>
       <ul className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
         {dir.departments.map((d) => {
@@ -516,7 +494,7 @@ export default function OrganizationPage() {
   const dir = useDirectory();
   const showInvites = isFirebaseMode && (access.can("organization.create") || access.can("organization.edit"));
   const invitations = useInvitations(showInvites);
-  const [inviting, setInviting] = useState(false);
+  const [creating, setCreating] = useState<null | "invite" | "member" | "role" | "department">(null);
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const requested = params.get("aba") as Tab | null;
   const tab: Tab = requested && TABS.includes(requested) && (requested !== "convites" || showInvites) ? requested : "integrantes";
@@ -533,11 +511,35 @@ export default function OrganizationPage() {
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
 
+  // Ação principal no cabeçalho, como nas outras telas; muda conforme a aba.
+  const canCreate = access.can("organization.create");
+  const headerAction =
+    !canCreate ? null : tab === "integrantes" || tab === "convites" ? (
+      isFirebaseMode ? (
+        // No celular, Integrantes usa o botão flutuante.
+        <Button variant="primary" className={tab === "integrantes" ? "max-md:hidden" : undefined} onClick={() => setCreating("invite")}>
+          <MailPlus /> Convidar integrante
+        </Button>
+      ) : (
+        <Button variant="primary" className="max-md:hidden" onClick={() => setCreating("member")}>
+          <UserPlus /> Adicionar integrante
+        </Button>
+      )
+    ) : tab === "cargos" ? (
+      <Button variant="primary" onClick={() => setCreating("role")}>
+        <Plus /> Novo cargo
+      </Button>
+    ) : tab === "departamentos" ? (
+      <Button variant="primary" onClick={() => setCreating("department")}>
+        <Plus /> Novo departamento
+      </Button>
+    ) : null;
   const header = (
     <PageHeader
       eyebrow="Administração"
       title="Diretoria e organização"
       description={isDemoMode ? "Integrantes, cargos, departamentos e permissões da Atlética. Todos os nomes são fictícios." : "Integrantes, convites, cargos, departamentos e permissões da Atlética."}
+      actions={headerAction}
     />
   );
   // Falha ao carregar a estrutura: mostra o erro (e não "sem acesso" ou listas vazias).
@@ -578,8 +580,7 @@ export default function OrganizationPage() {
         </TabsContent>
         {showInvites && (
           <TabsContent value="convites" className="mt-5">
-            <InvitationsTab onInvite={() => setInviting(true)} />
-            <InviteDialog open={inviting} onOpenChange={setInviting} />
+            <InvitationsTab onInvite={() => setCreating("invite")} />
           </TabsContent>
         )}
         <TabsContent value="cargos" className="mt-5">
@@ -611,6 +612,10 @@ export default function OrganizationPage() {
         )}
       </Sheet>
       {editingMember && <MemberDialog open onOpenChange={(o) => !o && setEditingMember(null)} member={editingMember} />}
+      {isFirebaseMode && <InviteDialog open={creating === "invite"} onOpenChange={(o) => !o && setCreating(null)} />}
+      {creating === "member" && <MemberDialog open onOpenChange={(o) => !o && setCreating(null)} />}
+      {creating === "role" && <RoleDialog open onOpenChange={(o) => !o && setCreating(null)} />}
+      {creating === "department" && <DepartmentDialog open onOpenChange={(o) => !o && setCreating(null)} />}
     </>
   );
 }

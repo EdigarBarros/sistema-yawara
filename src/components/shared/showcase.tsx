@@ -23,6 +23,7 @@ export function ShowcaseGrid<T>({
   pageSize = 24,
   label,
   className,
+  stretchFew,
 }: {
   items: T[];
   getId: (item: T) => string;
@@ -32,6 +33,11 @@ export function ShowcaseGrid<T>({
   pageSize?: number;
   label: string;
   className?: string;
+  /**
+   * Com 1 ou 2 itens, os cartões ficam mais largos em vez de ocupar só um terço
+   * da linha e deixar o resto vazio.
+   */
+  stretchFew?: boolean;
 }) {
   const [limit, setLimit] = useState(pageSize);
   if (loading)
@@ -46,7 +52,13 @@ export function ShowcaseGrid<T>({
   const shown = items.slice(0, limit);
   return (
     <div className={className}>
-      <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3" aria-label={label}>
+      <ul
+        className={cn(
+          "grid gap-4",
+          stretchFew && items.length === 1 ? "lg:max-w-[760px]" : stretchFew && items.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 2xl:grid-cols-3",
+        )}
+        aria-label={label}
+      >
         {shown.map((item, i) => (
           <li key={getId(item)} className="anim-rise min-w-0" style={{ animationDelay: `${Math.min(i, 11) * 45}ms` }}>
             {render(item, i)}
@@ -127,7 +139,8 @@ export function ShowcaseCard({
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{ background: `radial-gradient(420px circle at var(--gx, 50%) var(--gy, 0%), ${color}1f, transparent 60%)` }}
       />
-      <span className="relative flex h-full flex-col">{children}</span>
+      {/* @container: o conteúdo pode se reorganizar quando o cartão fica largo. */}
+      <span className="@container relative flex h-full flex-col">{children}</span>
     </>
   );
 

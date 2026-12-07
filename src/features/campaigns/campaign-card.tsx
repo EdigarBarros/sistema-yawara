@@ -70,7 +70,7 @@ export function CampaignCard({
             Indisponível
           </span>
         )}
-        <span className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-2.5">
+        <span className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-2.5 @xl:grid-cols-4">
           <Mini label="Vendidos" value={s ? `${s.sold}/${s.total}` : "—"} />
           <Mini label="Reservados" value={s ? String(s.reserved) : "—"} />
           <Mini label="Recebido" value={s ? formatMoneyCompact(s.receivedCents) : "—"} tone="ok" />

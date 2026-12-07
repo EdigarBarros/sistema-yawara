@@ -31,6 +31,10 @@ interface DataTableProps<T> {
   /** Linha aberta (ex.: detalhes da auditoria) e o conteúdo mostrado logo abaixo dela. */
   expandedId?: string | null;
   renderExpanded?: (row: T) => ReactNode;
+  /** Tabelas longas: a tabela rola dentro de uma área própria e o cabeçalho fica fixo no topo. */
+  stickyHeader?: boolean;
+  /** "compact": linhas mais baixas, para conferir muitos registros de uma vez. */
+  density?: "normal" | "compact";
 }
 
 /** Tabela padrão: legível no computador e em cartões no celular, com paginação simples. */
@@ -47,6 +51,8 @@ export function DataTable<T>({
   rowClassName,
   expandedId,
   renderExpanded,
+  stickyHeader,
+  density = "normal",
 }: DataTableProps<T>) {
   const [rawPage, setPage] = useState(0);
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
@@ -66,7 +72,7 @@ export function DataTable<T>({
 
   return (
     <div>
-      <div className={cn(mobileCard && "hidden md:block", "overflow-x-auto")}>
+      <div className={cn(mobileCard && "hidden md:block", stickyHeader ? "max-h-[70vh] overflow-auto overscroll-contain" : "overflow-x-auto")}>
         <table className="w-full min-w-[640px] border-collapse text-left text-[13.5px]">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>
@@ -76,7 +82,9 @@ export function DataTable<T>({
                   key={c.key}
                   scope="col"
                   className={cn(
-                    "px-4 py-2.5 text-[12px] font-semibold tracking-wide whitespace-nowrap text-fg-subtle uppercase first:pl-5 last:pr-5",
+                    "px-4 text-[12px] font-semibold tracking-wide whitespace-nowrap text-fg-subtle uppercase first:pl-5 last:pr-5",
+                    density === "compact" ? "py-2" : "py-2.5",
+                    stickyHeader && "sticky top-0 z-[1] bg-surface shadow-[inset_0_-1px_0_var(--line)]",
                     c.align === "right" && "text-right",
                     c.hideBelow === "lg" && "hidden lg:table-cell",
                     c.hideBelow === "xl" && "hidden xl:table-cell",
@@ -109,7 +117,8 @@ export function DataTable<T>({
                     <td
                       key={c.key}
                       className={cn(
-                        "px-4 py-3 align-middle first:pl-5 last:pr-5",
+                        "px-4 align-middle first:pl-5 last:pr-5",
+                        density === "compact" ? "py-1.5" : "py-3",
                         c.align === "right" && "text-right",
                         c.hideBelow === "lg" && "hidden lg:table-cell",
                         c.hideBelow === "xl" && "hidden xl:table-cell",

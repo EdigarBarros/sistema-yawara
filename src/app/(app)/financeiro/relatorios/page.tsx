@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileDown, FileSpreadsheet, Share2 } from "lucide-react";
+import { FileDown, FileSpreadsheet, Rows3, Rows4, Share2 } from "lucide-react";
 import type { Audience, EntryStatus, EntryType } from "@/types";
 import { services } from "@/services";
 import { useAccess } from "@/hooks/use-access";
@@ -16,7 +16,7 @@ import { downloadBlob, slugify } from "@/lib/export/common";
 import { errorMessage, notifyError, notifySuccess } from "@/lib/notify";
 import { isDemoMode } from "@/lib/mode";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/form";
+import { Field, Input, Segmented, Select } from "@/components/ui/form";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Panel, Stat } from "@/components/shared/page";
 import { FilterSelect } from "@/components/shared/filters";
@@ -70,6 +70,7 @@ export default function FinanceReportsPage() {
   const [campaignId, setCampaignId] = useState("");
   const [status, setStatus] = useState<"" | EntryStatus>("");
   const [busy, setBusy] = useState<"pdf" | "csv" | null>(null);
+  const [density, setDensity] = useState<"normal" | "compact">("normal");
   const [shareOpen, setShareOpen] = useState(false);
 
   const entries = useMemo(
@@ -270,8 +271,25 @@ export default function FinanceReportsPage() {
           <Panel title="Por categoria" bodyClassName="p-0">
             <DataTable caption="Totais por categoria" rows={byCat} columns={catColumns} getRowId={(r) => r.categoryId} pageSize={50} />
           </Panel>
-          <Panel title="Lançamentos do período" bodyClassName="p-0">
+          <Panel
+            title="Lançamentos do período"
+            bodyClassName="p-0"
+            actions={
+              <Segmented
+                ariaLabel="Altura das linhas"
+                value={density}
+                onChange={setDensity}
+                options={[
+                  { value: "normal", label: "Confortável", icon: <Rows3 /> },
+                  { value: "compact", label: "Compacta", icon: <Rows4 /> },
+                ]}
+              />
+            }
+          >
             <DataTable
+              stickyHeader
+              density={density}
+              pageSize={density === "compact" ? 100 : 50}
               caption="Lançamentos do relatório"
               rows={entries}
               getRowId={(e) => e.id}

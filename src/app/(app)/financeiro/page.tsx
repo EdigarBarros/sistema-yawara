@@ -55,53 +55,58 @@ export default function FinanceOverviewPage() {
           <StatsRow>
             <FinanceStats />
           </StatsRow>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <Panel title="Receitas e despesas realizadas" description="Por mês, últimos 6 meses com movimento">
-              {isLoading ? (
-                <InlineLoader />
-              ) : months.length === 0 ? (
-                <EmptyState compact title="Sem movimentações realizadas" />
-              ) : (
-                <ColumnChart
-                  title="Receitas e despesas realizadas por mês"
-                  series={[
-                    { name: "Receitas", color: "--chart-1" },
-                    { name: "Despesas", color: "--chart-2" },
-                  ]}
-                  groups={months.map((m) => ({ label: `${formatShortMonth(m.year, m.month)}/${String(m.year).slice(2)}`, values: [m.income, m.expense] }))}
-                  format={formatMoney}
-                  extra={(g) => ({ label: "Saldo do mês", value: formatMoney(g.values[0] - g.values[1]) })}
-                />
-              )}
-            </Panel>
-            <Panel title="Pendências" description="A receber e a pagar, por data" bodyClassName="py-1.5">
-              {isLoading ? (
-                <InlineLoader />
-              ) : upcoming.length === 0 ? (
-                <EmptyState compact title="Nada pendente" />
-              ) : (
-                <ul className="divide-y divide-line">
-                  {upcoming.slice(0, 6).map((e) => (
-                    <li key={e.id}>
-                      <ListRow
-                        href={`/financeiro/lancamentos?id=${e.id}`}
-                        title={e.description}
-                        subtitle={`${formatDate(e.date)}${e.date < today ? " · vencido" : ""} · ${entryStatusMeta(e.type, e.status).label}`}
-                        trailing={
-                          <span className={cn("tnum font-mono text-[13px] font-semibold", e.type === "income" ? "text-ok" : "text-fg")}>
-                            {e.type === "income" ? "+" : "−"} {formatMoney(e.amount)}
-                          </span>
-                        }
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-          </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <RecentEntriesPanel />
-            {access.canModule("campaigns") && <CampaignCollectionPanel />}
+          {/* Duas colunas independentes: gráfico e lançamentos (mais altos) à esquerda;
+              pendências e arrecadação (listas curtas) empilhadas à direita. Assim nenhum
+              painel estica até a altura do vizinho e fica com um vazio embaixo. */}
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <Panel title="Receitas e despesas realizadas" description="Por mês, últimos 6 meses com movimento">
+                {isLoading ? (
+                  <InlineLoader />
+                ) : months.length === 0 ? (
+                  <EmptyState compact title="Sem movimentações realizadas" />
+                ) : (
+                  <ColumnChart
+                    title="Receitas e despesas realizadas por mês"
+                    series={[
+                      { name: "Receitas", color: "--chart-1" },
+                      { name: "Despesas", color: "--chart-2" },
+                    ]}
+                    groups={months.map((m) => ({ label: `${formatShortMonth(m.year, m.month)}/${String(m.year).slice(2)}`, values: [m.income, m.expense] }))}
+                    format={formatMoney}
+                    extra={(g) => ({ label: "Saldo do mês", value: formatMoney(g.values[0] - g.values[1]) })}
+                  />
+                )}
+              </Panel>
+              <RecentEntriesPanel />
+            </div>
+            <div className="flex min-w-0 flex-col gap-4">
+              <Panel title="Pendências" description="A receber e a pagar, por data" bodyClassName="py-1.5">
+                {isLoading ? (
+                  <InlineLoader />
+                ) : upcoming.length === 0 ? (
+                  <EmptyState compact title="Nada pendente" />
+                ) : (
+                  <ul className="divide-y divide-line">
+                    {upcoming.slice(0, 6).map((e) => (
+                      <li key={e.id}>
+                        <ListRow
+                          href={`/financeiro/lancamentos?id=${e.id}`}
+                          title={e.description}
+                          subtitle={`${formatDate(e.date)}${e.date < today ? " · vencido" : ""} · ${entryStatusMeta(e.type, e.status).label}`}
+                          trailing={
+                            <span className={cn("tnum font-mono text-[13px] font-semibold", e.type === "income" ? "text-ok" : "text-fg")}>
+                              {e.type === "income" ? "+" : "−"} {formatMoney(e.amount)}
+                            </span>
+                          }
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+              {access.canModule("campaigns") && <CampaignCollectionPanel />}
+            </div>
           </div>
         </div>
       )}
