@@ -24,6 +24,7 @@ regras permitem e grava apenas `notifications/{id}.readAt`.
 | `campaigns/{id}/numbers/{00042}` | Trava do número (venda ativa dona do número) | ninguém (servidor) |
 | `events/{id}` | Evento com tarefas, programação e fornecedores + `readers` | `events.view` + público |
 | `documents/{id}` | Metadados e versões + `readers` | `documents.view` + público |
+| `folderShares/{id}` | Link de compartilhamento de pasta (token secreto, pasta, quem criou, prazo, desativação, aberturas) | ninguém (servidor; a página pública usa `documentsApi.openShare`/`readShareFile`) |
 | `meetings/{id}` | Reunião/ata + `readers` (público + criador + participantes) | `meetings.view` + público |
 | `financeEntries/{id}` | Lançamento (+ `receiptHistory`) | `finance.view` |
 | `contents/{id}` | Conteúdo de Marketing + `readers` | `marketing.view` + público |

@@ -103,7 +103,14 @@ departamentos, nível). As regras liberam a leitura quando há interseção.
   do Storage leem o `readers` do registro).
 - Mudanças de cargo/departamento atualizam os marcadores da pessoa; os
   registros não precisam ser regravados.
-- Não existem links públicos permanentes: downloads são autenticados.
+- Não existem links públicos permanentes do armazenamento: downloads são
+  autenticados. A única exceção controlada é o **link de pasta**
+  (`/compartilhado/<token>`, ver `functions/src/modules/document-shares.ts`):
+  token aleatório de 256 bits guardado só no servidor, somente leitura, com
+  prazo opcional e desativação a qualquer momento. A cada abertura o servidor
+  recarrega a conta de quem criou o link (ativa, com cargo ativo) e mostra só
+  os documentos não arquivados que essa pessoa pode ver, da pasta do link e das
+  subpastas dela; os bytes passam pelo servidor, nunca por URL pública.
 
 ## Regras do Firestore e do Storage
 

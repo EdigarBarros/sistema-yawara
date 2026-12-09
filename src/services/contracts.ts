@@ -32,6 +32,9 @@ import type {
   Department,
   DocumentCategory,
   DocumentFolder,
+  FolderShare,
+  SharedFileInfo,
+  SharedFolderView,
   DocumentStatus,
   EntryStatus,
   EntryType,
@@ -332,6 +335,16 @@ export interface DocumentService {
   renameFolder(id: ID, name: string): Promise<DocumentFolder>;
   /** Só apaga pasta vazia (sem subpastas e sem documentos, inclusive arquivados). */
   deleteFolder(id: ID): Promise<void>;
+  /** Links de compartilhamento da pasta que a pessoa pode gerenciar. */
+  listShares(folderId: ID): Promise<FolderShare[]>;
+  /** Cria um link para ver e baixar a pasta sem login (prazo em dias; `null` = sem prazo). */
+  createShare(input: { folderId: ID; label?: string; expiresInDays: 1 | 7 | 30 | null }): Promise<FolderShare>;
+  /** Desativa o link na hora. */
+  revokeShare(id: ID): Promise<FolderShare>;
+  /** Página pública: conteúdo de uma pasta do link (sem login). */
+  openShare(token: string, folderId?: ID): Promise<SharedFolderView>;
+  /** Página pública: baixa o arquivo vigente de um documento do link (com progresso de 0 a 1). */
+  loadSharedFile(token: string, documentId: ID, file: SharedFileInfo, onProgress?: (p: number) => void): Promise<Blob>;
 }
 
 /* ------------------------------- Reuniões ------------------------------- */

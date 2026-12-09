@@ -6,6 +6,7 @@
 import { registerApi, type AnyAction } from "./core/dispatch";
 import { auditActions } from "./modules/audit";
 import { campaignsActions } from "./modules/campaigns";
+import { documentSharesActions } from "./modules/document-shares";
 import { documentsActions } from "./modules/documents";
 import { eventsActions } from "./modules/events";
 import { extensionActions } from "./modules/extension";
@@ -23,7 +24,7 @@ export const API_ACTIONS = {
   system: { ...systemActions, ...searchActions, ...auditActions },
   campaigns: campaignsActions,
   events: eventsActions,
-  documents: documentsActions,
+  documents: { ...documentsActions, ...documentSharesActions },
   meetings: meetingsActions,
   finance: financeActions,
   marketing: marketingActions,

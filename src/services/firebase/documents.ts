@@ -20,7 +20,7 @@
  * do envio, só para avisar mais cedo — a conferência que vale é a do servidor.
  */
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
-import type { Audience, DocumentCategory, DocumentFolder, InstitutionalDocument } from "@/types";
+import type { Audience, DocumentCategory, DocumentFolder, FolderShare, InstitutionalDocument, SharedFolderView } from "@/types";
 import type { DocumentInput, DocumentService } from "../contracts";
 import { ServiceError } from "../errors";
 import { firebase } from "./app";
@@ -295,5 +295,41 @@ export const firebaseDocuments: DocumentService = {
     const rid = takeRequestId();
     safeId(id);
     await callApi<{ id: string }>("documents", "deleteFolder", { id }, rid);
+  },
+
+  async listShares(folderId) {
+    safeId(folderId);
+    return callApi<FolderShare[]>("documents", "listShares", { folderId });
+  },
+
+  async createShare({ folderId, label, expiresInDays }) {
+    const rid = takeRequestId();
+    safeId(folderId);
+    return callApi<FolderShare>("documents", "createShare", { folderId, label: label?.trim() ?? "", expiresInDays }, rid);
+  },
+
+  async revokeShare(id) {
+    const rid = takeRequestId();
+    safeId(id);
+    return callApi<FolderShare>("documents", "revokeShare", { id }, rid);
+  },
+
+  async openShare(token, folderId) {
+    return callApi<SharedFolderView>("documents", "openShare", { token, ...(folderId ? { folderId } : {}) });
+  },
+
+  async loadSharedFile(token, documentId, file, onProgress) {
+    // O servidor confere o link a cada parte e devolve até 3 MB por vez (limite de resposta da hospedagem).
+    const parts: Uint8Array[] = [];
+    let received = 0;
+    for (let index = 0; received < file.size; index++) {
+      const { data } = await callApi<{ data: string }>("documents", "readShareFile", { token, documentId, index });
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      if (!bytes.length) throw new ServiceError("unavailable", "Não foi possível baixar o arquivo agora. Tente novamente.");
+      parts.push(bytes);
+      received += bytes.length;
+      onProgress?.(Math.min(1, received / file.size));
+    }
+    return new Blob(parts as BlobPart[], { type: file.mimeType || "application/octet-stream" });
   },
 };

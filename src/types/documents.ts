@@ -59,3 +59,59 @@ export interface InstitutionalDocument {
   updatedAt: ISODateTime;
   history: HistoryEntry[];
 }
+
+/* --------------------- compartilhamento de pasta por link --------------------- */
+
+export type FolderShareStatus = "active" | "expired" | "revoked";
+
+/**
+ * Link de compartilhamento de uma pasta (visto por quem criou o link ou por
+ * quem administra Documentos). Quem abre o link vê e baixa, sem login, os
+ * documentos da pasta e das subpastas que QUEM CRIOU o link pode ver.
+ */
+export interface FolderShare {
+  id: ID;
+  folderId: ID;
+  /** Para quem/por que (ex.: "Diretora de Eventos"). */
+  label: string;
+  /** Parte secreta do endereço (`/compartilhado/<token>`). */
+  token: string;
+  createdBy: ID;
+  createdByName: string;
+  createdAt: ISODateTime;
+  /** `null` = sem prazo. */
+  expiresAt: ISODateTime | null;
+  revokedAt: ISODateTime | null;
+  status: FolderShareStatus;
+  /** Quantas vezes o link foi aberto e quando foi a última. */
+  opens: number;
+  lastOpenedAt: ISODateTime | null;
+}
+
+/** Arquivo de um documento como aparece na página pública (sem caminhos internos). */
+export interface SharedFileInfo {
+  name: string;
+  size: number;
+  mimeType: string;
+  /** Só para arquivos guardados como link externo. */
+  url?: string;
+}
+
+export interface SharedDocumentItem {
+  id: ID;
+  name: string;
+  description: string;
+  updatedAt: ISODateTime;
+  file: SharedFileInfo;
+}
+
+/** Conteúdo de uma pasta aberta pelo link público. */
+export interface SharedFolderView {
+  label: string;
+  sharedBy: string;
+  expiresAt: ISODateTime | null;
+  /** Caminho da pasta compartilhada até a pasta aberta (a primeira é a pasta do link). */
+  path: { id: ID; name: string }[];
+  subfolders: { id: ID; name: string }[];
+  documents: SharedDocumentItem[];
+}
