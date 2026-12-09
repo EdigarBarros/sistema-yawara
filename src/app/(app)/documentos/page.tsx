@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, FilePlus2, FileText, Folder, FolderOpen, FolderPlus, LayoutGrid, List, Pencil, Trash2 } from "lucide-react";
+import { ChevronRight, FilePlus2, FileText, Files, Folder, FolderOpen, FolderPlus, LayoutGrid, List, Pencil, Trash2, Upload } from "lucide-react";
 import type { DocumentFolder, InstitutionalDocument } from "@/types";
 import { useAccess } from "@/hooks/use-access";
 import { useDirectory, useDocumentCategories, useDocumentFolders, useDocuments } from "@/hooks/use-data";
@@ -28,6 +28,8 @@ import { DemoTag, OwnershipBadge, StatusBadge } from "@/components/shared/badges
 import { describeAudience } from "@/components/shared/audience";
 import { FileTypeIcon } from "@/components/shared/file-type-icon";
 import { AddDocumentDialog } from "@/features/documents/document-form-dialog";
+import { BatchUploadDialog } from "@/features/documents/batch-upload-dialog";
+import { usesFileLinks } from "@/lib/mode";
 import { Fab, FilterField, MobileFilters } from "@/components/shared/mobile-filters";
 import { useIsPhone } from "@/hooks/use-media";
 
@@ -61,6 +63,10 @@ export default function DocumentsPage() {
   const [sort, setSort] = useState("recent");
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"list" | "cards">("cards");
+  // Envio de vários arquivos: `null` = janela fechada; lista = arquivos já escolhidos (ex.: soltos sobre a lista).
+  const [batchFiles, setBatchFiles] = useState<File[] | null>(null);
+  const [dropping, setDropping] = useState(false);
+  const canBatch = access.can("documents.create") && !usesFileLinks;
   const phone = useIsPhone();
   const createOpen = params.get("novo") === "1" && access.can("documents.create");
   const go = (changes: Record<string, string | null>) => {
@@ -217,9 +223,16 @@ export default function DocumentsPage() {
         description="Estatuto, atas, relatórios, contratos e materiais da Atlética. Você vê apenas o que foi compartilhado com o seu perfil."
         actions={
           access.can("documents.create") && (
-            <Button variant="primary" className="max-md:hidden" onClick={() => setCreateOpen(true)}>
-              <FilePlus2 /> Adicionar documento
-            </Button>
+            <>
+              {canBatch && (
+                <Button variant="secondary" onClick={() => setBatchFiles([])}>
+                  <Files /> Enviar vários arquivos
+                </Button>
+              )}
+              <Button variant="primary" className="max-md:hidden" onClick={() => setCreateOpen(true)}>
+                <FilePlus2 /> Adicionar documento
+              </Button>
+            </>
           )
         }
       />
@@ -270,7 +283,33 @@ export default function DocumentsPage() {
           )}
         </nav>
 
-        <section className="min-w-0 rounded-xl border border-line bg-surface">
+        <section
+          className={cn("relative min-w-0 rounded-xl border border-line bg-surface", dropping && "border-gold/70")}
+          // Arquivos soltos sobre a lista abrem o envio de vários arquivos, já na categoria e pasta abertas.
+          onDragOver={(e) => {
+            if (!canBatch || !e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            setDropping(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+          }}
+          onDrop={(e) => {
+            if (!canBatch) return;
+            e.preventDefault();
+            setDropping(false);
+            const dropped = Array.from(e.dataTransfer.files ?? []);
+            if (dropped.length) setBatchFiles(dropped);
+          }}
+        >
+          {dropping && (
+            <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-gold/[0.06] backdrop-blur-[1px]">
+              <p className="flex items-center gap-2 rounded-lg border border-gold/50 bg-surface px-4 py-2.5 text-[13px] font-medium shadow-lg">
+                <Upload className="size-4 text-gold-fg" aria-hidden />
+                Solte para enviar {currentFolder ? `para a pasta “${currentFolder.name}”` : category ? `para ${catName(category)}` : "os arquivos"}
+              </p>
+            </div>
+          )}
           <div className="space-y-3 border-b border-line px-4 py-3.5 sm:px-5">
             {phone ? (
               <MobileFilters
@@ -356,6 +395,11 @@ export default function DocumentsPage() {
                       <Trash2 />
                     </Button>
                   </>
+                )}
+                {canBatch && (
+                  <Button size="sm" variant="secondary" onClick={() => setBatchFiles([])} aria-label={currentFolder ? `Enviar arquivos para a pasta ${currentFolder.name}` : undefined}>
+                    <Upload /> Enviar arquivos
+                  </Button>
                 )}
                 {access.can("documents.create") && folderPath(folders, folderId).length < MAX_FOLDER_DEPTH && (
                   <Button size="sm" variant="secondary" onClick={() => setFolderDialog({ mode: "create" })}>
@@ -459,6 +503,7 @@ export default function DocumentsPage() {
         </section>
       </div>
       {access.can("documents.create") && <Fab icon={<FilePlus2 />} label="Adicionar" onClick={() => setCreateOpen(true)} />}
+      <BatchUploadDialog files={batchFiles} onClose={() => setBatchFiles(null)} defaultCategoryId={category || undefined} defaultFolderId={folderId || undefined} />
       <AddDocumentDialog open={createOpen} onOpenChange={setCreateOpen} defaultCategoryId={category || undefined} defaultFolderId={folderId || undefined} />
       {folderDialog?.mode === "create" && category && (
         <FolderNameDialog
