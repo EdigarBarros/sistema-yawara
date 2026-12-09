@@ -711,3 +711,35 @@ async function finalizeDriveUpload(
   await ticketRef.update({ status: "finalized", file, finalizedAt: nowISO() });
   return file;
 }
+
+/* ------------------------------------------------------------------------
+ * LEITURA PELO SERVIDOR DE UM ARQUIVO JÁ ANEXADO (qualquer armazenamento)
+ * ------------------------------------------------------------------------
+ * Usada pelos links de compartilhamento de pasta: quem abre o link não tem
+ * login, então o navegador não lê o arquivo direto do Storage nem do banco;
+ * o servidor confere o link e devolve o arquivo em partes (cada parte, em
+ * base64, cabe no limite de resposta da hospedagem). A permissão é conferida
+ * por quem chama — esta função só lê os bytes.
+ */
+export const SHARED_READ_BYTES = 3 * MB;
+
+/** Lê os bytes [start, end] (inclusivo) de um arquivo anexado: Drive, pedaços no banco ou Cloud Storage. */
+export async function readStoredRange(file: FileRef, start: number, end: number): Promise<Buffer> {
+  if (start < 0 || end < start || end >= file.size) fail("invalid", "Parte do arquivo fora do esperado.");
+  if (file.driveId) return readDriveRange(file.driveId, start, end);
+  if (file.chunks) {
+    const uploadId = file.path?.split("/").pop()?.match(/^([a-f0-9]{32})-/)?.[1];
+    if (!uploadId) fail("not_found", "O arquivo não foi encontrado no armazenamento.");
+    const first = Math.floor(start / FILE_CHUNK_BYTES);
+    const last = Math.min(Math.floor(end / FILE_CHUNK_BYTES), file.chunks - 1);
+    const refs = Array.from({ length: last - first + 1 }, (_, i) => db.doc(`fileChunks/${chunkId(uploadId, first + i)}`));
+    const snaps = await db.getAll(...refs);
+    if (snaps.some((s) => !s.exists)) fail("not_found", "O arquivo não foi encontrado no armazenamento.");
+    const joined = Buffer.concat(snaps.map((s) => Buffer.from(s.get("data") as Uint8Array)));
+    const offset = start - first * FILE_CHUNK_BYTES;
+    return joined.subarray(offset, offset + (end - start + 1));
+  }
+  if (!file.path) fail("not_found", "O arquivo não foi encontrado no armazenamento.");
+  const [data] = await bucket().file(file.path).download({ start, end });
+  return data;
+}

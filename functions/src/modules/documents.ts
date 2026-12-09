@@ -190,7 +190,7 @@ function normalizeDocument(d: InstitutionalDocument): InstitutionalDocument {
   };
 }
 
-function documentFromSnap(snap: DocumentSnapshot) {
+export function documentFromSnap(snap: DocumentSnapshot) {
   return normalizeDocument(toDTO<InstitutionalDocument>(snap));
 }
 
@@ -262,7 +262,7 @@ function assertFolder(snap: DocumentSnapshot | null, categoryId: string) {
   if (snap.data()!.categoryId !== categoryId) fail("invalid", "A pasta escolhida é de outra categoria.");
 }
 
-function folderFromSnap(snap: DocumentSnapshot): DocumentFolder {
+export function folderFromSnap(snap: DocumentSnapshot): DocumentFolder {
   const f = toDTO<DocumentFolder>(snap);
   return { ...f, parentId: f.parentId ?? null };
 }

@@ -284,4 +284,26 @@ export const localDocuments: DocumentService = {
       db.documentFolders = db.documentFolders.filter((f) => f.id !== id);
     });
   },
+
+  async listShares() {
+    return [];
+  },
+
+  async createShare() {
+    throw new ServiceError("unavailable", SHARE_DEMO);
+  },
+
+  async revokeShare() {
+    throw new ServiceError("unavailable", SHARE_DEMO);
+  },
+
+  async openShare() {
+    throw new ServiceError("unavailable", SHARE_DEMO);
+  },
+
+  async loadSharedFile() {
+    throw new ServiceError("unavailable", SHARE_DEMO);
+  },
 };
+
+const SHARE_DEMO = "Links de compartilhamento só funcionam com o Firebase configurado. Esta é a versão de demonstração.";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, FilePlus2, FileText, Files, Folder, FolderOpen, FolderPlus, LayoutGrid, List, Pencil, Trash2, Upload } from "lucide-react";
+import { ChevronRight, FilePlus2, FileText, Files, Folder, FolderOpen, FolderPlus, LayoutGrid, List, Pencil, Share2, Trash2, Upload } from "lucide-react";
 import type { DocumentFolder, InstitutionalDocument } from "@/types";
 import { useAccess } from "@/hooks/use-access";
 import { useDirectory, useDocumentCategories, useDocumentFolders, useDocuments } from "@/hooks/use-data";
@@ -12,6 +12,7 @@ import { folderLabel, folderPath, folderSubtree, MAX_FOLDER_DEPTH } from "@/lib/
 import { canManageDocumentFolder } from "@/lib/policies";
 import { confirmAction } from "@/components/shared/confirm";
 import { FolderNameDialog } from "@/features/documents/folder-dialogs";
+import { ShareFolderDialog } from "@/features/documents/share-folder-dialog";
 import { DOCUMENT_STATUS } from "@/lib/labels";
 import { formatDate, formatRelative } from "@/lib/format";
 import { cn, matchesQuery } from "@/lib/utils";
@@ -29,7 +30,7 @@ import { describeAudience } from "@/components/shared/audience";
 import { FileTypeIcon } from "@/components/shared/file-type-icon";
 import { AddDocumentDialog } from "@/features/documents/document-form-dialog";
 import { BatchUploadDialog } from "@/features/documents/batch-upload-dialog";
-import { usesFileLinks } from "@/lib/mode";
+import { isDemoMode as usesDemoData, usesFileLinks } from "@/lib/mode";
 import { Fab, FilterField, MobileFilters } from "@/components/shared/mobile-filters";
 import { useIsPhone } from "@/hooks/use-media";
 
@@ -57,6 +58,7 @@ export default function DocumentsPage() {
   const currentFolder = folders.find((f) => f.id === rawFolder && f.categoryId === category);
   const folderId = currentFolder?.id ?? "";
   const [folderDialog, setFolderDialog] = useState<null | { mode: "create" } | { mode: "rename"; folder: DocumentFolder }>(null);
+  const [shareFolder, setShareFolder] = useState<DocumentFolder | null>(null);
   const removeFolder = useAction((id: string) => services.documents.deleteFolder(id), { success: "Pasta apagada" });
   const [dep, setDep] = useState("");
   const [status, setStatus] = useState<StatusFilter>("active");
@@ -371,6 +373,11 @@ export default function DocumentsPage() {
                 ))}
               </nav>
               <div className="flex items-center gap-1">
+                {currentFolder && access.can("documents.create") && !usesDemoData && (
+                  <Button size="sm" variant="secondary" onClick={() => setShareFolder(currentFolder)} aria-label={`Compartilhar a pasta ${currentFolder.name} por link`}>
+                    <Share2 /> Compartilhar
+                  </Button>
+                )}
                 {currentFolder && access.ctx && canManageDocumentFolder(access.ctx, currentFolder) && (
                   <>
                     <Button size="icon-sm" variant="ghost" aria-label={`Renomear a pasta ${currentFolder.name}`} onClick={() => setFolderDialog({ mode: "rename", folder: currentFolder })}>
@@ -516,6 +523,7 @@ export default function DocumentsPage() {
         />
       )}
       {folderDialog?.mode === "rename" && <FolderNameDialog open onOpenChange={(o) => !o && setFolderDialog(null)} mode="rename" folder={folderDialog.folder} />}
+      {shareFolder && <ShareFolderDialog open onOpenChange={(o) => !o && setShareFolder(null)} folder={shareFolder} />}
     </>
   );
 }
