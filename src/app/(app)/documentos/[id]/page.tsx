@@ -3,12 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, CalendarDays, ClipboardList, Download, ExternalLink, FileText, FileUp, GraduationCap, Loader2, Pencil, Share2, Tag, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarDays, ClipboardList, Download, ExternalLink, Eye, FileUp, GraduationCap, Maximize2, Pencil, Share2, Tag, Trash2 } from "lucide-react";
 import type { FileRef } from "@/types";
 import { services } from "@/services";
 import { downloadName } from "@/services/firebase/files";
 import { cn } from "@/lib/utils";
 import { isSafeLink } from "@/lib/file-links";
+import { AUTO_PREVIEW_BYTES, canPreview, embedUrlForLink } from "@/lib/file-preview";
 import { useAccess } from "@/hooks/use-access";
 import { useAction } from "@/hooks/use-action";
 import { useDirectory, useDocument, useDocumentCategories, useDocumentFolders } from "@/hooks/use-data";
@@ -29,19 +30,33 @@ import { DemoTag, OwnershipBadge, StatusBadge } from "@/components/shared/badges
 import { AudienceSummary } from "@/components/shared/audience";
 import { HistoryTimeline } from "@/components/shared/history";
 import { confirmAction } from "@/components/shared/confirm";
+import { FilePreview, LinkEmbed, Loading, PreviewMessage } from "@/features/documents/preview/file-preview";
 import { EditDocumentDialog, NewVersionDialog, ShareDocumentDialog } from "@/features/documents/document-dialogs";
 import { DOC_SCOPE_LABELS } from "@/features/documents/document-form-dialog";
 
-/** Tipos que a página consegue mostrar (o restante só é aberto ou baixado). */
-function isPreviewable(file: FileRef | null | undefined) {
-  return !!file && (file.mimeType.startsWith("image/") || file.mimeType === "application/pdf" || file.mimeType.startsWith("text/"));
-}
-
 type FilePreviewState = ReturnType<typeof useFileObjectUrl>;
 
-function Preview({ file, sample, preview }: { file: FileRef | null; sample: boolean; preview: FilePreviewState }) {
+function Preview({
+  file,
+  sample,
+  preview,
+  onLoad,
+  full,
+  onFullChange,
+}: {
+  file: FileRef | null;
+  sample: boolean;
+  preview: FilePreviewState;
+  onLoad: () => void;
+  full: boolean;
+  onFullChange: (full: boolean) => void;
+}) {
   if (!file) return <Placeholder text="Este registro não tem arquivo anexado." />;
-  if (file.url) return <Placeholder text="Este arquivo está guardado fora da Central (link). Use “Abrir link” para vê-lo no serviço onde está." />;
+  if (file.url) {
+    const embed = isSafeLink(file.url) ? embedUrlForLink(file.url) : null;
+    if (embed) return <LinkEmbed src={embed} name={file.name} />;
+    return <Placeholder text="Este arquivo está guardado fora da Central (link). Use “Abrir link” para vê-lo no serviço onde está." />;
+  }
   if (!services.files.isAvailable(file)) {
     if (!isDemoMode) return <Placeholder text="O arquivo desta versão não está disponível no armazenamento." />;
     return (
@@ -54,25 +69,19 @@ function Preview({ file, sample, preview }: { file: FileRef | null; sample: bool
       />
     );
   }
-  if (!isPreviewable(file)) return <Placeholder text={`Pré-visualização indisponível para ${fileExtension(file.name)}. Use “Baixar”.`} />;
+  if (!canPreview(file)) return <Placeholder text={`Ainda não há pré-visualização para ${fileExtension(file.name)}. Use “Baixar”.`} />;
   if (preview.error) return <Placeholder text={preview.error} />;
-  const url = preview.url;
-  if (!url) {
+  if (!preview.url && !preview.loading) {
     return (
-      <div role="status" className="grid place-items-center rounded-lg border border-dashed border-line-strong bg-sunken px-6 py-14 text-center">
-        <Loader2 className="mb-3 size-6 animate-spin text-gold" aria-hidden />
-        <p className="text-[13px] text-fg-muted">Carregando a pré-visualização…</p>
-      </div>
+      <PreviewMessage text={`Arquivo grande (${formatBytes(file.size)}). A pré-visualização só carrega quando você pedir, para poupar sua internet.`}>
+        <Button variant="primary" onClick={onLoad}>
+          <Eye /> Carregar pré-visualização
+        </Button>
+      </PreviewMessage>
     );
   }
-  if (file.mimeType.startsWith("image/")) {
-    // eslint-disable-next-line @next/next/no-img-element -- arquivo local (blob) carregado com autorização
-    return <img src={url} alt={`Pré-visualização de ${file.name}`} className="max-h-[520px] w-full rounded-lg border border-line object-contain" />;
-  }
-  if (file.mimeType === "application/pdf") {
-    return <iframe src={url} title={`Pré-visualização de ${file.name}`} className="h-[560px] w-full rounded-lg border border-line bg-white" />;
-  }
-  return <iframe src={url} title={`Pré-visualização de ${file.name}`} className="h-[400px] w-full rounded-lg border border-line bg-white" />;
+  if (!preview.url) return <Loading text="Carregando o arquivo…" />;
+  return <FilePreview file={file} url={preview.url} full={full} onFullChange={onFullChange} />;
 }
 
 /**
@@ -80,7 +89,7 @@ function Preview({ file, sample, preview }: { file: FileRef | null; sample: bool
  * carregada, usa a mesma URL local; senão, baixa o arquivo no clique
  * (Firebase: download autenticado, conferido pelas regras do Storage).
  */
-function CurrentFileButtons({ file, url }: { file: FileRef | null; url: string | null }) {
+function CurrentFileButtons({ file, url, onView }: { file: FileRef | null; url: string | null; onView?: () => void }) {
   const [busy, setBusy] = useState<"view" | "download" | null>(null);
   if (!file) return null;
   const outline = "inline-flex h-[38px] items-center gap-2 rounded-lg border border-line-strong px-4 text-[13.5px] font-semibold hover:bg-surface-2";
@@ -94,12 +103,20 @@ function CurrentFileButtons({ file, url }: { file: FileRef | null; url: string |
       </a>
     );
   }
+  // "Visualizar" abre a pré-visualização própria da Central em tela cheia (não o leitor do navegador).
+  const viewButton = onView && (
+    <Button onClick={onView}>
+      <Maximize2 /> Visualizar
+    </Button>
+  );
   if (url) {
     return (
       <>
-        <a href={url} target="_blank" rel="noreferrer" className={outline}>
-          <ExternalLink className="size-4" /> Visualizar
-        </a>
+        {viewButton ?? (
+          <a href={url} target="_blank" rel="noreferrer" className={outline}>
+            <ExternalLink className="size-4" /> Visualizar
+          </a>
+        )}
         <a href={url} download={downloadName(file)} className={primary}>
           <Download className="size-4" /> Baixar
         </a>
@@ -116,9 +133,11 @@ function CurrentFileButtons({ file, url }: { file: FileRef | null; url: string |
   };
   return (
     <>
-      <Button onClick={() => run("view")} loading={busy === "view"} disabled={!!busy}>
-        {busy !== "view" && <ExternalLink />} Visualizar
-      </Button>
+      {viewButton ?? (
+        <Button onClick={() => run("view")} loading={busy === "view"} disabled={!!busy}>
+          {busy !== "view" && <ExternalLink />} Visualizar
+        </Button>
+      )}
       <Button variant="primary" onClick={() => run("download")} loading={busy === "download"} disabled={!!busy}>
         {busy !== "download" && <Download />} Baixar
       </Button>
@@ -127,12 +146,7 @@ function CurrentFileButtons({ file, url }: { file: FileRef | null; url: string |
 }
 
 function Placeholder({ text }: { text: string }) {
-  return (
-    <div className="grid place-items-center rounded-lg border border-dashed border-line-strong bg-sunken px-6 py-14 text-center">
-      <FileText className="mb-3 size-8 text-fg-subtle" />
-      <p className="max-w-sm text-[13px] text-fg-muted">{text}</p>
-    </div>
-  );
+  return <PreviewMessage text={text} />;
 }
 
 export default function DocumentDetailPage() {
@@ -148,9 +162,19 @@ export default function DocumentDetailPage() {
   const restore = useAction(() => services.documents.restore(id), { success: "Documento restaurado" });
   const router = useRouter();
   const remove = useAction(() => services.documents.remove(id), { success: "Documento excluído", onSuccess: () => router.replace("/documentos") });
-  // Firebase: só baixa automaticamente o que a página consegue mostrar; o restante é baixado no clique.
+  // Firebase: só baixa automaticamente o que a página consegue mostrar (e não é grande demais); o restante é baixado no clique.
   const currentFile = doc?.versions.at(-1)?.file ?? null;
-  const preview = useFileObjectUrl(isDemoMode || isPreviewable(currentFile) ? currentFile : null);
+  const [loadKey, setLoadKey] = useState<string | null>(null);
+  const fileKey = currentFile ? `${currentFile.path ?? ""}|${currentFile.blobId ?? ""}` : "";
+  const autoLoad = !!currentFile && canPreview(currentFile) && (isDemoMode || currentFile.size <= AUTO_PREVIEW_BYTES || loadKey === fileKey);
+  const preview = useFileObjectUrl(autoLoad ? currentFile : null);
+  const [fullView, setFullView] = useState(false);
+  const canViewHere = !!currentFile && !currentFile.url && canPreview(currentFile) && services.files.isAvailable(currentFile);
+  const openView = () => {
+    setLoadKey(fileKey);
+    setFullView(true);
+    document.getElementById("pre-visualizacao")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   if (isLoading) return <PageSkeleton />;
   if (isError || !doc) return <RecordErrorState error={error} notFound="Documento não encontrado" backHref="/documentos" onRetry={() => refetch()} />;
@@ -183,7 +207,7 @@ export default function DocumentDetailPage() {
         }
         actions={
           <>
-            <CurrentFileButtons file={current.file} url={preview.url} />
+            <CurrentFileButtons file={current.file} url={preview.url} onView={canViewHere ? openView : undefined} />
             {canEdit && (
               <Button onClick={() => setDialog("share")}>
                 <Share2 /> Compartilhar
@@ -200,8 +224,8 @@ export default function DocumentDetailPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-4">
           <Panel title="Pré-visualização" description={current.file ? `${current.file.name} · ${current.file.url ? "link externo" : formatBytes(current.file.size)}` : undefined}>
-            <div key={current.version} className="anim-sheet-out">
-              <Preview file={current.file} sample={doc.sample} preview={preview} />
+            <div key={current.version} id="pre-visualizacao" className="anim-sheet-out scroll-mt-20">
+              <Preview file={current.file} sample={doc.sample} preview={preview} onLoad={() => setLoadKey(fileKey)} full={fullView} onFullChange={setFullView} />
             </div>
           </Panel>
           {doc.description && (
